@@ -7,7 +7,7 @@ import { Puffs, rng } from './kit.js';
 import * as audio from './audio.js';
 
 const $ = (id) => document.getElementById(id);
-const MAX = 11.5, CURVE_MAX = 8.5, START = 33, TURN_DONE = 1;
+const MAX = 11.5, CURVE_MAX = 7, START = 33; // above CURVE_MAX in a turn the train starts to tip
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ---- scene ----
@@ -32,13 +32,13 @@ const G = { mode: 'loading', n: 0, s: START, v: 0, lever: 0, time: 0, idle: 0, w
 const camPos = V(0, 20, -30), camLook = V();
 let snapCam = true;
 
-function setMode(m) { G.mode = m; document.body.dataset.mode = m; G.idle = 0; hideHand(); }
+function setMode(m) { if (m !== 'drive') letGo(); G.mode = m; document.body.dataset.mode = m; G.idle = 0; hideHand(); }
 
 function load(n) {
   G.world?.dispose();
   G.n = n; G.path = buildPath(CHAPTERS[n].track);
   G.world = buildWorld(CHAPTERS[n], G.path, n + 1); scene.add(G.world.group);
-  G.s = START; G.v = 0; G.act = null; G.crossed.clear(); setLever(0); steam.clear(); sparks.clear();
+  G.s = START; G.v = 0; G.tip = 0; $('controls').style.visibility = ''; G.act = null; train.wobble = 0; G.crossed.clear(); setLever(0); steam.clear(); sparks.clear();
   let kids = 0, toys = 0;
   for (const c of CHAPTERS.slice(0, n)) { if (c.load === 'kids') kids += 4; if (c.load === 'toys') toys += 3; }
   train.setLoad(kids, toys);
@@ -191,6 +191,7 @@ function setLever(v) {
   G.lever = Math.min(1, Math.max(0, v));
   const room = $('lever').clientHeight - 74;
   $('knob').style.bottom = `${G.lever * room}px`; $('fill').style.height = `${G.lever * room + 30}px`;
+  $('mark').style.bottom = `${CURVE_MAX / MAX * room + 34}px`; $('lever').classList.toggle('fast', G.lever * MAX > CURVE_MAX);
   $('lever').setAttribute('aria-valuenow', Math.round(G.lever * 100));
 }
 let leverId = null;
@@ -199,17 +200,35 @@ $('lever').addEventListener('pointerdown', (e) => { audio.unlock(); e.preventDef
 $('lever').addEventListener('pointermove', (e) => { if (e.pointerId === leverId) leverMove(e); });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('lever').addEventListener(t, (e) => { if (e.pointerId === leverId) leverId = null; });
 
-let lastWhistle = -9;
-function blow() {
-  audio.unlock(); if (G.mode !== 'drive') return;
-  if (G.time - lastWhistle > 0.5) { lastWhistle = G.time; audio.whistle(); }
-  const p = train.engine.localToWorld(V(0, 3.6, 0)); for (let i = 0; i < 5; i++) steam.emit(p, V(Math.random() - 0.5, 5 + i, Math.random() - 0.5), 0.6, 0.9);
-  for (const st of G.world.stops) if (st.type === 'cross' && st.going) st.hurry = 1.5; // the reindeer hop along
+// The horn cord: pull the ring down and it sounds until you let go.
+const PULL = 80;
+let cordId = null, cordY = 0, pull = 0;
+function setPull(k) {
+  if (k > 0 && G.mode !== 'drive') k = 0;
+  pull = k; $('cord').style.transform = k ? `translateY(${k * PULL}px)` : ''; $('cord').classList.toggle('on', k > 0);
+  if (k > 0) { audio.hornOn(); audio.hornPull(k); } else audio.hornOff();
 }
-$('whistle').addEventListener('pointerdown', (e) => { e.preventDefault(); blow(); });
+function letGo() { cordId = null; setPull(0); }
+$('whistle').addEventListener('pointerdown', (e) => {
+  audio.unlock(); e.preventDefault(); if (cordId !== null || G.mode !== 'drive') return;
+  cordId = e.pointerId; cordY = e.clientY; $('whistle').setPointerCapture(cordId); setPull(0.25); // a grab already tugs it a bit
+});
+$('whistle').addEventListener('pointermove', (e) => { if (e.pointerId === cordId) setPull(Math.min(1, Math.max(0.25, 0.25 + (e.clientY - cordY) / PULL))); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('whistle').addEventListener(t, (e) => { if (e.pointerId === cordId) letGo(); });
+addEventListener('blur', letGo);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+addEventListener('pointerup', () => audio.unlock()); // iPhones only allow sound once a touch ends
+let hornPuff = 0;
+function blowing(dt) { // steam from the whistle, and the reindeer hop along
+  if (!pull) return;
+  hornPuff -= dt;
+  if (hornPuff <= 0) { hornPuff = 0.07; steam.emit(train.engine.localToWorld(V(0, 3.6, 0)), V(Math.random() - 0.5, 5 + pull * 4, Math.random() - 0.5), 0.35 + pull * 0.3, 0.8); }
+  for (const st of G.world.stops) if (st.type === 'cross' && st.going) st.hurry = 1.5;
+}
+addEventListener('keyup', (e) => { if (e.key === ' ') letGo(); });
 addEventListener('keydown', (e) => {
   if (G.mode !== 'drive') return;
-  if (e.key === ' ' && !e.repeat) { e.preventDefault(); blow(); }
+  if (e.key === ' ' && !e.repeat) { e.preventDefault(); setPull(1); }
   if (!G.act && e.key === 'ArrowUp') setLever(G.lever + 0.1);
   if (!G.act && e.key === 'ArrowDown') setLever(G.lever - 0.1);
 });
@@ -257,16 +276,37 @@ function finish() {
   audio.play('whistle-c', 0.6);
 }
 
+// Derailed: the engine flops into the snow in a cloud of steam, then the level starts over.
+function crash(out) {
+  G.act = { type: 'derail', t: 0, out, v: G.v }; leverId = null; setLever(0); letGo(); $('controls').style.visibility = 'hidden'; G.stop = null; $('lever').classList.remove('up', 'down');
+  audio.play('coal-shovel', 1, 0.7, 1.62, 0.9); audio.play('steam-burst', 0.8);
+  navigator.vibrate?.([80, 40, 160]);
+}
+function derailing(dt) {
+  const a = G.act; a.t += dt; G.v = Math.max(0, a.v * (1 - a.t / 1.1)); G.s += G.v * dt;
+  if (a.t < 1.1) for (let i = 0; i < 2; i++) sparks.emit(train.engine.localToWorld(V((Math.random() - 0.5) * 3, 0.5, Math.random() * 4)), V((Math.random() - 0.5) * 9, 4 + Math.random() * 5, (Math.random() - 0.5) * 9), 0.5, 1.1, 14, '#ffffff');
+  if (a.t > 0.5 && Math.random() < dt * 14) steam.emit(train.engine.localToWorld(V(0, 2, Math.random() * 2)), V((Math.random() - 0.5) * 2, 3, (Math.random() - 0.5) * 2), 0.8, 1.5);
+  if (a.t > 3.4) { startChapter(G.n); return true; }
+  return false;
+}
+
 function drive(dt) {
   const { path, world } = G;
   let target = G.lever * MAX;
   const piece = path.pieces.find((p) => G.s - 3 < p.s1) || path.pieces.at(-1);
   const slope = path.at(G.s).y - path.at(G.s - 6).y; target *= 1 - Math.min(0.35, Math.max(0, slope) * 0.3);
-  if (piece.kind === 'curve' && G.v > CURVE_MAX) { if (train.wobble < 0.2) train.wobble = TURN_DONE; target = Math.min(target, CURVE_MAX - 1); } // wobble, never crash
   G.v += Math.min(Math.max(target - G.v, -7 * dt), 3.2 * dt);
 
+  // Too fast in a turn: it rocks, and if nobody slows down within a moment it comes off the rails.
+  const here = path.pieces.find((p) => G.s < p.s1), turning = here?.kind === 'curve';
+  if (turning && G.v > CURVE_MAX + 0.3) {
+    G.tip += dt * (G.v - CURVE_MAX) / 2.6; train.wobble = Math.max(train.wobble, 0.6 + G.tip * 1.6);
+    if (G.tip >= 1) { crash(here.code === 'L' ? 1 : -1); return 0; }
+  } else G.tip = Math.max(0, G.tip - dt * 2);
+
   const st = world.stops.find((q) => !q.done); G.stop = st;
-  let warn = false;
+  const bend = path.pieces.find((p) => p.kind === 'curve' && p.s1 > G.s);
+  let warn = !!bend && bend.s0 - G.s < 42 && G.lever * MAX > CURVE_MAX;
   if (st) {
     const left = st.s - G.s;
     if (st.type === 'cross') {
@@ -275,7 +315,7 @@ function drive(dt) {
     }
     if (!st.done) {
       G.v = Math.min(G.v, Math.sqrt(Math.max(0, 2 * 5 * (left - 0.15)))); // the train always stops in time by itself
-      warn = left < 34 && G.lever > 0.3 && G.v > 3;
+      warn ||= left < 34 && G.lever > 0.3 && G.v > 3;
       if (st.type !== 'cross' && (left < 0.5 || (left < st.zone && G.lever === 0 && G.v < 0.05))) { arrive(st); warn = false; }
     }
   }
@@ -293,6 +333,7 @@ let puffAt = 0, idlePuff = 0;
 function update(dt) {
   G.time += dt; G.idle += dt;
   let moved = 0;
+  if (G.act?.type === 'derail' && derailing(dt)) return;
   const { world, path } = G;
   for (const g of world.gaps) {
     if (g.drop < 1) {
@@ -314,12 +355,13 @@ function update(dt) {
   } else if (G.mode === 'drive') {
     if (G.act?.type === 'hop') {
       if (runHops(G.act, dt)) { if (G.act.st.type === 'end') finish(); else { G.act = null; G.idle = 0; audio.play('whistle-b', 0.6); } }
-    } else moved = drive(dt);
-    for (const id of ['lever', 'whistle']) $(id).classList.toggle('off', id === 'lever' && !!G.act);
+    } else if (G.act?.type === 'derail') moved = G.v * dt; else moved = drive(dt);
+    blowing(dt); $('lever').classList.toggle('off', !!G.act);
   } else if (G.mode === 'done' && Math.random() < dt * 5) burst(train.engine.localToWorld(V((Math.random() - 0.5) * 24, 5 + Math.random() * 5, (Math.random() - 0.8) * 24)), 10, 4);
 
   train.light.intensity = G.mode === 'build' ? 40 : 200;
   train.place(path, G.s, moved, dt);
+  if (G.act?.type === 'derail') train.derail(Math.min(1, G.act.t / 1.1), G.act.out);
   // steam
   puffAt += moved; idlePuff += dt;
   if (puffAt > 1.7 || (moved === 0 && idlePuff > 0.7)) {
@@ -327,7 +369,7 @@ function update(dt) {
     if (!world.hills.some((h) => Math.hypot(h.x - a.x, h.z - a.z) < 12)) steam.emit(train.chimney(), V(Math.sin(a.h) * G.v * 0.35, 3.4, Math.cos(a.h) * G.v * 0.35), moved ? 0.6 + G.v * 0.03 : 0.45, 1.7);
   }
   steam.update(dt); sparks.update(dt);
-  const live = G.mode === 'drive', r = G.v / MAX;
+  const live = G.mode === 'drive' && G.act?.type !== 'derail', r = G.v / MAX;
   audio.loop('chuff-a', live && G.v > 0.3 ? 0.25 + r * 0.4 : 0, 0.5 + r * 0.9);
   audio.loop('air-pump', live && G.v <= 0.3 ? 0.14 : 0);
 
@@ -342,6 +384,8 @@ function moveCamera(dt) {
   const { path } = G, portrait = innerHeight > innerWidth; let pos, look, k = 2.2;
   if (G.mode === 'build' && !(G.act?.t > 1.3)) { pos = view.pos; look = view.look; k = 3; } else if (G.mode === 'title' || G.mode === 'loading') {
     const a = path.at(G.s - 5), w = Math.sin(G.time * 0.15) * 4; pos = side(path.at(G.s + 10 + w), portrait ? 15 : 12, 5); look = side(a, portrait ? 0 : -1, portrait ? 0.5 : 2);
+  } else if (G.act?.type === 'derail') {
+    pos = side(path.at(G.s + 7), G.act.out * (portrait ? 15 : 13), 8); look = side(path.at(G.s - 5), G.act.out * 3, 1.5); k = 3;
   } else if (G.act?.type === 'hop' || G.mode === 'done') {
     const end = G.act?.st.type === 'end' || G.mode === 'done';
     pos = side(path.at(G.s + (end ? 3 : -3)), portrait ? 21 : 16, portrait ? 11 : 8); look = side(path.at(G.s - (end ? 9 : 13)), 0, 2.5);
@@ -378,5 +422,5 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 requestAnimationFrame(frame);
 
 // for the tests: step time without waiting for frames
-window.game = { G, train, CHAPTERS, startChapter, toScreen, setLever, info: renderer.info,
+window.game = { G, train, audio, CURVE_MAX, MAX, CHAPTERS, startChapter, toScreen, setLever, info: renderer.info,
   step(seconds) { for (let t = 0; t < seconds; t += 1 / 30) update(1 / 30); }, draw() { renderer.render(scene, camera); } };

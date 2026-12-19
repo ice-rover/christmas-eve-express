@@ -33,18 +33,25 @@ h1 { font-size: clamp(30px, 8.5vw, 64px); line-height: 1.05; margin: 0; text-ali
 #hand.on { display: block; }
 
 [data-mode=drive] #controls { display: block; }
-#whistle { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 112px; height: 112px; border-radius: 50%; background: #e0433f; border: 5px solid #ffd75e; padding: 14px; box-shadow: 0 6px 18px #0008; }
-#whistle:active, #whistle.on { transform: scale(0.9); background: #ff6a55; }
+/* the horn cord hangs from the top; there is room below the ring to pull it down */
+#cord { position: absolute; top: 0; left: calc(12px + env(safe-area-inset-left)); width: 120px; bottom: calc(112px + env(safe-area-inset-bottom)); transition: transform 0.3s cubic-bezier(0.3, 2.2, 0.6, 1); }
+#cord.on { transition: none; }
+#cord i { position: absolute; left: 55px; width: 10px; top: -140px; bottom: 108px; border-radius: 5px; background: repeating-linear-gradient(155deg, #e9c48b 0 8px, #b98a4e 8px 13px); box-shadow: 2px 2px 5px #0007; }
+#whistle { position: absolute; left: 0; bottom: 0; width: 120px; height: 120px; padding: 4px; background: none; filter: drop-shadow(0 4px 5px #0008); }
+#whistle svg { width: 100%; height: 100%; display: block; pointer-events: none; }
 #lever { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); width: 104px; height: min(300px, 56vh); border-radius: 52px; background: #12224bdd; border: 5px solid #ffd75e; touch-action: none; outline: none; box-shadow: 0 6px 18px #0008; }
 #lever span { position: absolute; left: 0; right: 0; text-align: center; font-size: 38px; opacity: 0.85; }
 #lever .fast { top: 12px; } #lever .slow { bottom: 12px; }
-#fill { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 0; border-radius: 36px; background: linear-gradient(0deg, #3da85b, #ffd23e 60%, #ff7a3c); background-size: 100% 300px; background-position: bottom; opacity: 0.85; }
+#fill { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 0; border-radius: 36px; background: linear-gradient(0deg, #3da85b, #7fdc6a); opacity: 0.9; }
+#lever.fast #fill { background: linear-gradient(0deg, #ff7a3c, #ff3b30); }
+/* the line: below it is slow enough for a turn */
+#mark { position: absolute; left: 0; right: 0; height: 6px; background: #fff; border-radius: 3px; }
 #knob { position: absolute; left: -10px; right: -10px; height: 74px; border-radius: 37px; background: linear-gradient(#ff6a55, #c8322b); border: 5px solid #fff; box-shadow: 0 5px 12px #0009; }
 #nudge { position: absolute; left: 0; right: 0; text-align: center; font-size: 56px; font-style: normal; display: none; pointer-events: none; }
 #lever.up #nudge { display: block; animation: up 1.2s ease-in-out infinite; }
 #lever.down #nudge { display: block; animation: down 0.9s ease-in-out infinite; }
 #lever.down { border-color: #ff4a3c; box-shadow: 0 0 26px #ff4a3c; }
-#lever.off, #whistle.off { opacity: 0.4; }
+#lever.off { opacity: 0.4; }
 
 [data-mode=done] #next { display: block; position: absolute; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); width: 136px; height: 136px; margin-left: -68px; border-radius: 50%; background: #3da85b; color: #fff; font-size: 70px; border: 6px solid #ffd75e; animation: pulse 1.2s ease-in-out infinite; }
 #stars { position: absolute; top: 16%; left: 0; right: 0; text-align: center; font-size: clamp(60px, 20vw, 120px); transform: scale(0); transition: transform 0.6s cubic-bezier(0.3, 1.8, 0.6, 1); }

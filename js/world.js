@@ -3,6 +3,17 @@ import * as THREE from 'three';
 import { Kit, solid, glow, sweep, rng } from './kit.js';
 import { child, toy, reindeer, santa, treeGeo, house, lamp, snowman, christmasTree, workshop } from './models.js';
 
+let slowMap = null;
+function slowTexture() { // a turtle: slow down, a turn is coming
+  if (slowMap) return slowMap;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+  const dot = (c, a, b, r, s = r) => { x.fillStyle = c; x.beginPath(); x.ellipse(a, b, r, s, 0, 0, 7); x.fill(); };
+  x.fillStyle = '#ffe27a'; x.fillRect(0, 0, 128, 128);
+  for (const a of [42, 76]) dot('#4f9a4a', a, 88, 9, 12);
+  dot('#4f9a4a', 101, 62, 14, 13); dot('#111', 105, 58, 3.5); dot('#2f6b3a', 58, 70, 36, 25); dot('#3f8a4c', 58, 66, 29, 18);
+  for (const a of [42, 58, 74]) dot('#2f6b3a', a, 66, 5, 6);
+  slowMap = new THREE.CanvasTexture(cv); slowMap.colorSpace = THREE.SRGBColorSpace; return slowMap;
+}
 let signMap = null;
 function signTexture() { // a reindeer head, drawn
   if (signMap) return signMap;
@@ -192,6 +203,18 @@ export function buildWorld(ch, path, seed) {
       stops.push(st);
     }
   }
+
+  // turtle signs before every turn
+  pieces.forEach((p, i) => {
+    if (p.kind !== 'curve' || pieces[i - 1]?.kind === 'curve') return;
+    for (const back of [4, 16]) {
+      const q = path.at(p.s0 - back), side = p.code === 'L' ? 4.4 : -4.4; // on the outside of the turn
+      if (hills.concat(bridges).some((h) => Math.hypot(h.x - q.x, h.z - q.z) < 14)) continue;
+      const sg = new Kit().cyl(0.1, 0.1, 3, '#555e75', 0, 1.5, 0).cyl(1.35, 1.35, 0.12, '#e0433f', 0, 3.6, 0, Math.PI / 2).mesh();
+      const face = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ map: slowTexture() })); face.position.set(0, 3.6, 0.08); sg.add(face);
+      group.add(atPose(sg, q, side, -0.2, Math.PI));
+    }
+  });
 
   // ---- scatter ----
   const free = (x, z, r) => near(x, z).d > 6 + r && !keepOut.some((k) => Math.hypot(k.x - x, k.z - z) < k.r + r) && !bridges.some((b) => Math.hypot(b.x - x, b.z - z) < 40 + r);

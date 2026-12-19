@@ -2,7 +2,8 @@
 
 The README has the game plan. Who and how:
 
-- The player is four, and good at games. Keep it no-reading, big touch targets, no game over, works on a phone.
+- The player is four, and good at games. Keep it no-reading, big touch targets, works on a phone. The only way to
+  fail (the owner's choice) is taking a turn too fast: the train derails and the level starts over.
 - The owner usually drives sessions from their phone through Remote Control and tests on the live Pages link.
   They can't hear sounds or see screens on the computer, so screenshot-check in headless Chromium yourself and push
   for them to try.

@@ -13,11 +13,11 @@ scenes from one.
 
 **Build, then drive.** Each chapter shows a snowy map with a railway that has gaps in it. Big track pieces wait in
 a tray: straight, curve, bridge (over water) and tunnel (through a hill). Drag a piece into a glowing gap. If it's
-the right kind it turns itself to fit and clicks in; if not, it hops back to the tray. There's no failing. When
+the right kind it turns itself to fit and clicks in; if not, it hops back to the tray. When
 every gap is filled the engine whistles and it's "All aboard!"
 
 **Drive.** The view moves behind the engine. There's one big lever: push it for faster, pull it back to brake.
-There's a whistle button, and you stop at the glowing platform to pick up passengers or load toys. Puffs of steam
+Pull the cord to sound the horn (it lasts as long as you hold it), and you stop at the glowing platform to pick up passengers or load toys. Puffs of steam
 and the chuff speed up with the train.
 
 **Chapters** (each one adds a little more):
@@ -31,7 +31,8 @@ and the chuff speed up with the train.
 
 **For a four-year-old:**
 - Big buttons, no reading needed (pictures, not words), and works on a phone or tablet.
-- No game over: going too fast on a curve just makes the engine wobble and slow down.
+- Slow down for turns: turtle signs, a flashing lever and a line on the lever show when. Too fast, and the engine
+  rocks, then flops off the rails into the snow (nobody is hurt) and the level starts over.
 - Real recorded steam sounds: whistle, chuff, hiss of steam, bell, wheels on the rails (see `sounds/CREDITS.md`).
 
 ## Tech
