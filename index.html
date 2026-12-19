@@ -2,24 +2,43 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1633">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Christmas Eve Express</title>
-<style>
-  html, body { margin: 0; height: 100%; background: linear-gradient(#0b1633, #1d3266 70%, #e8f0ff 70%); color: #fff;
-    font-family: system-ui, sans-serif; overflow: hidden; }
-  main { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
-  h1 { font-size: clamp(28px, 7vw, 56px); margin: 0 0 8px; color: #ffd75e; text-shadow: 0 2px 8px #000a; }
-  p { font-size: clamp(16px, 3.5vw, 22px); margin: 0; opacity: 0.85; }
-  .train { font-size: clamp(64px, 18vw, 140px); animation: chug 6s linear infinite; position: absolute; bottom: 26%; }
-  @keyframes chug { from { left: -30%; } to { left: 110%; } }
-  .snow { position: absolute; inset: 0; background-image: radial-gradient(#fff 1.5px, transparent 2px);
-    background-size: 40px 40px; animation: fall 8s linear infinite; opacity: 0.6; }
-  @keyframes fall { to { background-position: 20px 400px; } }
-</style>
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
 </head>
-<body>
-<div class="snow"></div>
-<main><div><h1>Christmas Eve Express</h1><p>All aboard soon! The track is being built.</p><p style="margin-top:14px"><a href="sounds.html" style="color:#ffd75e">🔊 Listen to the train sounds</a></p></div></main>
-<div class="train">🚂🚃🚃</div>
+<body data-mode="loading">
+<canvas id="view"></canvas>
+<div id="ui">
+  <div id="top"><button id="home" class="round" aria-label="Home">🏠</button><button id="mute" class="round" aria-label="Sound">🔊</button></div>
+  <section id="title">
+    <h1>Christmas Eve Express</h1>
+    <button id="play" aria-label="Play">▶</button>
+    <nav id="chapters" aria-label="Chapters"></nav>
+    <button id="info" class="round" aria-label="Credits">i</button>
+  </section>
+  <div id="tray" aria-label="Track pieces"></div>
+  <div id="controls">
+    <button id="whistle" aria-label="Whistle"><svg viewBox="0 0 100 100"><path d="M12 40h44v-12h12v12h4a22 22 0 1 1-22 22v-4H12z" fill="#ffd75e" stroke="#7a4a00" stroke-width="4"/><circle cx="72" cy="62" r="8" fill="#7a4a00"/><path d="M50 20l-6-12M62 18V4M74 20l6-12" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg></button>
+    <div id="lever" role="slider" aria-label="Speed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="fast">🐇</span><span class="slow">🐢</span><i id="fill"></i><b id="knob"></b><em id="nudge">👆</em></div>
+  </div>
+  <div id="hand">👆</div>
+  <button id="next" aria-label="Next">➜</button>
+  <div id="stars"></div>
+  <dialog id="credits"><h2>Christmas Eve Express</h2>
+    <p>Real steam-train recordings from Wikimedia Commons:</p>
+    <ul>
+      <li>Chuffing: <a href="https://commons.wikimedia.org/wiki/File:Steam_engine.ogg">Steam engine</a>, aradlaw (PDSounds), public domain</li>
+      <li>Whistle: <a href="https://commons.wikimedia.org/wiki/File:Parovoz_sound.ogg">Parovoz sound</a>, Alex Alex Lep, public domain</li>
+      <li>Whistles, steam, air pump and coal shovel: Work With Sounds / Konrad Gutkowski, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut and normalised
+        (<a href="https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg">1</a>, <a href="https://commons.wikimedia.org/wiki/File:WWS_PrussianpassengersteamlocomotiveP-8.ogg">2</a>, <a href="https://commons.wikimedia.org/wiki/File:WWS_Airpumpsteamlocomotive.ogg">3</a>, <a href="https://commons.wikimedia.org/wiki/File:WWS_Firemanstokeratworkinasteamlocomotive.ogg">4</a>)</li>
+    </ul>
+    <p>3D by <a href="https://threejs.org">three.js</a> (MIT). <a href="sounds/CREDITS.md">Full sound credits</a></p>
+    <form method="dialog"><button>OK</button></form></dialog>
+</div>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

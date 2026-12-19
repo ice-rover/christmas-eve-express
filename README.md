@@ -36,10 +36,17 @@ and the chuff speed up with the train.
 
 ## Tech
 
-Plain ES modules and three.js (`vendor/three`), no build step. It is a static site, so it runs from GitHub Pages
-and, with a service worker, offline once loaded. `tools/serve-static.mjs` serves it for the tests.
+Plain ES modules and three.js (`vendor/three`), no build step. It is a static site on GitHub Pages. Offline play
+(a service worker) is not done yet.
+
+- `js/chapters.js`: the six tracks as short strings of pieces. Change a chapter here.
+- `js/world.js`: snow, railway, stations, bridges, tunnels. `js/models.js`: the train, people, animals, houses.
+- `js/main.js`: the game itself (title, build, drive) and the camera. `js/audio.js`: the recordings.
+- Add `?all` to the address to open every chapter.
+- `tools/serve-static.mjs` serves it for the tests.
 
 ```
 npm install          # playwright for the tests
 npm run serve        # http://localhost:8000
+npm test             # plays all six chapters in headless Chromium; screenshots in test-results/
 ```
