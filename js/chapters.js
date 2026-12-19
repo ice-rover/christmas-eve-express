@@ -10,7 +10,7 @@ export const CHAPTERS = [
     decoys: ['bridge'], load: 'toys', trees: 480, houses: 2, hill: 4 },
   { id: 'lake', icon: '🌉', track: 'S S S S *L S *B S *R S S P P S S R S S L S B S S L S S E E S S S',
     decoys: ['straight'], load: 'kids', trees: 170, houses: 6, hill: 3 },
-  { id: 'mountain', icon: '⛰️', track: 'S S S S *S S *T S L S+ S+ R+ S P P S S+ S+ L+ S T S R- S- S- L S S E E S S S',
+  { id: 'mountain', icon: '⛰️', track: 'S S S S *S S *T S L S+ S+ R+ S S- S- S P P S S+ S+ L+ S+ S T S S- R- S- S- L S S+ S+ S S- S- S E E S S S',
     decoys: ['bridge', 'curve'], load: 'toys', trees: 200, houses: 3, hill: 11 },
   { id: 'reindeer', icon: '🦌', track: 'S S S S *R S *S *L S S S X S S S P P S S L S S S X S S R S S L S S E E S S S',
     decoys: ['tunnel'], load: 'toys', trees: 260, houses: 4, hill: 5 },
@@ -38,7 +38,7 @@ export function buildPath(track, place = null) {
     const len = LENGTH[code] || 12;
     const n = len / STEP;
     const turn = code === 'L' ? Math.PI / 4 : code === 'R' ? -Math.PI / 4 : 0;
-    const rise = slope === '+' ? 2 : slope === '-' ? -2 : 0;
+    const rise = slope === '+' ? 3 : slope === '-' ? -3 : 0;
     const from = pts.length - 1;
     for (let i = 0; i < n; i++) {
       const mid = h + turn / n / 2;

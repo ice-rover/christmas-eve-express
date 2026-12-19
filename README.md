@@ -31,8 +31,8 @@ and the chuff speed up with the train.
 
 Then the journey home, through real landscapes shrunk to train size (the same places as the sleigh game deck-the-halls):
 
-7. **Bergen.** Along a Norwegian fjord with boats, between the town's hills.
-8. **Innsbruck.** An Alpine valley town, with a cable car up the mountain.
+7. **Bergen.** Up and down the town's hills, beside a Norwegian fjord with boats.
+8. **Innsbruck.** Long climbs and descents above an Alpine valley town, with a cable car up the mountain.
 9. **Lauterbrunnen.** Between huge Swiss cliffs with waterfalls.
 
 **For a four-year-old:**
@@ -48,7 +48,8 @@ Plain ES modules and three.js (`vendor/three`), no build step. It is a static si
 
 - `js/chapters.js`: the six tracks as short strings of pieces. Change a chapter here.
 - `js/places.js` and `places/*.bin`: the real landscapes (route, houses, heights). Made by
-  `node tools/bake-places.mjs /path/to/deck-the-halls`, which also finds a gentle, scenic route. Houses (c) OpenStreetMap
+  `node tools/bake-places.mjs /path/to/deck-the-halls`, which also finds a scenic route with plenty
+  of climbs and descents (`MAX_STEEP` limits them). Houses (c) OpenStreetMap
   contributors (ODbL); heights from AWS Terrain Tiles (Mapzen and its sources). Both are credited in the game.
 - `js/world.js`: snow, railway, stations, bridges, tunnels. `js/models.js`: the train, people, animals, houses.
 - `js/main.js`: the game itself (title, build, drive) and the camera. `js/audio.js`: the recordings.

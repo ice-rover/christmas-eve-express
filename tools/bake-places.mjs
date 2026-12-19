@@ -40,19 +40,32 @@ function png(file) { // 8-bit RGB, not interlaced
   return { w, out };
 }
 
+const MAX_STEEP = 0.27;
+// Adds up every real climb and descent of at least 3 units.
+function hills(y) {
+  let total = 0, n = 0, from = y[0], top = y[0], dir = 0;
+  for (const v of y) {
+    if (dir >= 0 && v > top || dir <= 0 && v < top) top = v;
+    if (dir === 0 && Math.abs(v - from) > 3) { dir = Math.sign(v - from); top = v; }
+    if (dir && (top - v) * dir > 3) { total += Math.abs(top - from); n++; from = top; top = v; dir = -dir; }
+  }
+  if (dir) { total += Math.abs(top - from); n++; }
+  return { total, n };
+}
+
 // Best railway height for the ground under the route: close to it, but smooth, and level on stations, bridges, tunnels.
 function grade(raw, level) {
   const n = raw.length;
-  for (let a = 12, round = 0; round < 6; round++, a *= 2.5) {
+  for (let a = 1, round = 0; round < 9; round++, a *= 2) {
     const M = Array.from({ length: n }, () => new Float64Array(n + 1));
     const add = (idx, co, w) => idx.forEach((i, p) => idx.forEach((j, q) => { M[i][j] += w * co[p] * co[q]; }));
     for (let i = 0; i < n; i++) { M[i][i] += 1; M[i][n] += raw[i]; }
     for (let i = 0; i < n - 1; i++) add([i, i + 1], [-1, 1], a + (level[i] ? 4000 : 0));
-    for (let i = 1; i < n - 1; i++) add([i - 1, i, i + 1], [1, -2, 1], 150);
+    for (let i = 1; i < n - 1; i++) add([i - 1, i, i + 1], [1, -2, 1], 60);
     for (let i = 0; i < n; i++) for (let r = i + 1; r < Math.min(n, i + 3); r++) { const f = M[r][i] / M[i][i]; if (f) { for (let c = i; c < Math.min(n, i + 3); c++) M[r][c] -= f * M[i][c]; M[r][n] -= f * M[i][n]; } }
     const y = new Array(n); for (let i = n - 1; i >= 0; i--) { let v = M[i][n]; for (let c = i + 1; c < Math.min(n, i + 3); c++) v -= M[i][c] * y[c]; y[i] = v / M[i][i]; }
     let steep = 0; for (let i = 1; i < n; i++) steep = Math.max(steep, Math.abs(y[i] - y[i - 1]) / 4);
-    if (steep <= 0.15) return { y, steep, off: Math.max(...y.map((v, i) => Math.abs(v - raw[i]))) };
+    if (steep <= MAX_STEEP) return { y, steep, off: Math.max(...y.map((v, i) => Math.abs(v - raw[i]))) };
   }
   return null;
 }
@@ -87,23 +100,23 @@ for (const P of PLACES) {
   const make = () => ({ x: (R() - 0.5) * 2 * P.reach, z: (R() - 0.5) * 2 * P.reach, h: R() * 2 * Math.PI, c: free.map((i) => (slots[i].includes('!') ? 'LR'[Math.floor(R() * 2)] : 'LRS'[Math.floor(R() * 3)])) });
   const tweak = (q) => { const r = { ...q, c: [...q.c] }; if (R() < 0.5) { const k = Math.floor(R() * free.length); r.c[k] = slots[free[k]].includes('!') ? 'LR'[Math.floor(R() * 2)] : 'LRS'[Math.floor(R() * 3)]; } else { r.x += (R() - 0.5) * 40; r.z += (R() - 0.5) * 40; r.h += (R() - 0.5) * 0.4; } return r; };
   const score = (q) => {
-    let { x, z, h } = q, f = 0, turn = 0, rough = 0, scenic = 0, count = 0, lo = 1e9, hi = -1e9, a = null, b = null, curves = 0;
+    let { x, z, h } = q, f = 0, turn = 0, rough = 0, scenic = 0, count = 0, ups = 0, a = null, b = null, curves = 0;
     for (let i = 0; i < slots.length; i++) {
       const t = slots[i], c = /[?!]/.test(t) ? q.c[f++] : t.replace('*', ''), len = c === 'B' || c === 'T' ? 18 : 12, d = c === 'L' ? Math.PI / 4 : c === 'R' ? -Math.PI / 4 : 0;
       if (d) { curves++; turn += Math.sign(d); if (Math.abs(turn) > 2) return -1e9; }
       x += Math.sin(h + d / 2) * len; z += Math.cos(h + d / 2) * len; h += d;
       const y = at(x, z); if (y < 1.2) return -1e9; // not through the sea
-      if (a !== null) rough += Math.max(0, Math.abs(y - a) - 1.4) * 5 + (b !== null ? Math.abs(y - 2 * a + b) : 0);
-      b = a; a = y; lo = Math.min(lo, y); hi = Math.max(hi, y);
+      if (a !== null) { rough += Math.max(0, Math.abs(y - a) - 3) * 5 + (b !== null ? Math.max(0, Math.abs(y - 2 * a + b) - 1.2) : 0); ups += Math.min(3, Math.abs(y - a)); }
+      b = a; a = y;
       if (i % 2 === 0) {
         count++; let wet = 0, sides = 0;
         for (const s of [-1, 1]) { let up = 0; for (const o of [45, 80, 120, 170]) { const v = at(x - Math.cos(h) * o * s, z + Math.sin(h) * o * s); if (v === -99) return -1e9; if (v <= 0.3) wet = 1; up = Math.max(up, v - y); } sides += Math.min(90, up); }
         scenic += sides * P.walls + wet * P.water + (town.has(`${Math.round(x / 30)},${Math.round(z / 30)}`) ? 14 : 0);
       }
     }
-    return scenic / count + Math.min(32, hi - lo) * 1.6 - rough * 0.8 + Math.min(curves, 8) * 1.5;
+    return scenic / count + ups * 1.6 - rough * 0.9 + Math.min(curves, 8) * 1.5;
   };
-  let pool = Array.from({ length: 60000 }, () => { const q = make(); return [score(q), q]; }).sort((a, b) => b[0] - a[0]).slice(0, 60);
+  let pool = Array.from({ length: 60000 }, () => { const q = make(); return [score(q), q]; }).sort((a, b) => b[0] - a[0]).slice(0, 400);
   for (let round = 0; round < 400; round++) pool = pool.map(([s, q]) => { const r = tweak(q), v = score(r); return v > s ? [v, r] : [s, q]; });
   pool.sort((a, b) => b[0] - a[0]);
   let best = null;
@@ -116,8 +129,8 @@ for (const P of PLACES) {
     const nodes = pts.filter((_, i) => i % 8 === 0), level = nodes.map((_, i) => path.pieces.some((p) => 'BTPXE'.includes(p.code) && i * 8 >= p.i0 - 8 && i * 8 < p.i1 + 8));
     const fit = grade(nodes.map((p) => real(p.x, p.z)), level); if (!fit) continue;
     if (Math.min(...fit.y) < 1) continue;
-    const v = s - Math.max(0, fit.off - 4) * 8;
-    if (!best || v > best.v) best = { v, s, q, track, fit, pts };
+    const hl = hills(fit.y), v = s * 0.5 + Math.min(130, hl.total) * 2 + Math.min(8, hl.n) * 14 - Math.max(0, fit.off - 6) * 8;
+    if (!best || v > best.v) best = { v, s, q, track, fit, pts, hl };
   }
   if (!best) throw new Error(`no route found in ${P.id}`);
 
@@ -132,7 +145,7 @@ for (const P of PLACES) {
     if (houses.length < 240 && houses.every((h) => Math.hypot(h[0] - b[0], h[1] - b[1]) > 12.5)) houses.push(b.map((v) => Math.round(v * 10) / 10));
   }
   out[P.id] = { track: best.track, start: [best.q.x, best.q.z, best.q.h].map((v) => +v.toFixed(3)), y: best.fit.y.map((v) => +v.toFixed(2)), grid: { x0: gx, z0: gz, nx, nz, cell: C }, houses };
-  console.log(P.id, 'score', best.v.toFixed(1), 'cut/fill', best.fit.off.toFixed(1), 'steepest', best.fit.steep.toFixed(3), 'climb', (Math.max(...best.fit.y) - Math.min(...best.fit.y)).toFixed(1), 'houses', houses.length, 'grid', nx, nz, '\n ', best.track);
+  console.log(P.id, 'score', best.v.toFixed(1), 'cut/fill', best.fit.off.toFixed(1), 'steepest', best.fit.steep.toFixed(3), 'up and down', best.hl.total.toFixed(0), 'in', best.hl.n, 'hills; profile', best.fit.y.filter((_, i) => i % 8 === 0).map(Math.round).join(' '), 'houses', houses.length, 'grid', nx, nz, '\n ', best.track);
 }
 writeFileSync('js/places.js', `// Made by tools/bake-places.mjs. Do not edit by hand.
 // House positions (c) OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). Heights: AWS Terrain Tiles (Mapzen).

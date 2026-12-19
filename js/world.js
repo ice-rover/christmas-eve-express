@@ -126,7 +126,7 @@ export function buildWorld(ch, path, seed) {
     for (const x of [-0.95, 0.95]) g.add(new THREE.Mesh(sweep(pts, i0, i1, [[x - 0.1, 0], [x - 0.1, 0.26], [x + 0.1, 0.26], [x + 0.1, 0]]), railMat));
     g.add(new THREE.Mesh(sweep(pts, i0, i1, [[-2.7, -0.75], [-1.9, -0.08], [1.9, -0.08], [2.7, -0.75]], false), bedMat));
     const n = Math.floor((i1 - i0) / 3), im = new THREE.InstancedMesh(sleeper, sleeperMat, n), o = new THREE.Object3D();
-    for (let k = 0; k < n; k++) { const p = pts[i0 + 1 + k * 3]; o.position.set(p.x, p.y, p.z); o.rotation.y = p.h; o.updateMatrix(); im.setMatrixAt(k, o.matrix); }
+    for (let k = 0; k < n; k++) { const p = pts[i0 + 1 + k * 3]; o.position.set(p.x, p.y, p.z); const q = pts[Math.min(pts.length - 1, i0 + 2 + k * 3)]; o.rotation.set(-Math.atan2(q.y - p.y, path.STEP), p.h, 0, 'YXZ'); o.updateMatrix(); im.setMatrixAt(k, o.matrix); }
     im.computeBoundingSphere(); g.add(im);
     return g;
   }

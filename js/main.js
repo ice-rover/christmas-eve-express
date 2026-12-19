@@ -39,7 +39,7 @@ function load(n) {
   G.world?.dispose();
   G.n = n; G.path = buildPath(CHAPTERS[n].track, CHAPTERS[n].place);
   G.world = buildWorld(CHAPTERS[n], G.path, n + 1); scene.add(G.world.group);
-  G.s = START; G.v = 0; G.act = null; train.wobble = 0; G.crossed.clear(); setLever(0); steam.clear(); sparks.clear();
+  G.s = START; G.v = 0; G.act = null; G.climb = 0; train.wobble = 0; G.crossed.clear(); setLever(0); steam.clear(); sparks.clear();
   const far = !!CHAPTERS[n].place; scene.fog.near = far ? 110 : 60; scene.fog.far = far ? 850 : 330; // clear air, to see the mountains
   let kids = 0, toys = 0;
   for (const c of CHAPTERS.slice(0, n)) { if (c.aurora) kids = toys = 0; // everyone got off at the workshop
@@ -283,9 +283,13 @@ function drive(dt) {
   const { path, world } = G;
   let target = G.lever * MAX;
   const piece = path.pieces.find((p) => G.s - 3 < p.s1) || path.pieces.at(-1);
-  const slope = path.at(G.s).y - path.at(G.s - 6).y; target *= 1 - Math.min(0.35, Math.max(0, slope) * 0.3);
+  const slope = path.at(G.s).y - path.at(G.s - 6).y; target *= 1 - Math.max(-0.35, Math.min(0.35, slope * 0.3)); // slower up, faster down
+  G.climb += (Math.max(0, Math.min(1, slope / 1.5)) - G.climb) * Math.min(1, dt * 3);
   G.v += Math.min(Math.max(target - G.v, -7 * dt), 3.2 * dt);
 
+  // Rolling downhill towards a turn it eases off to its normal top speed, so it can still slow itself in the turn.
+  const turn = path.pieces.find((p) => p.kind === 'curve' && p.s0 >= G.s);
+  if (turn) G.v = Math.min(G.v, Math.sqrt(MAX ** 2 + 2 * 5 * (turn.s0 - G.s)));
   // Too fast in a turn: the train rocks and eases itself down to a safe speed. It never crashes.
   if (path.pieces.find((p) => G.s < p.s1)?.kind === 'curve' && G.v > CURVE_MAX) {
     train.wobble = Math.max(train.wobble, 0.8); G.v = Math.max(CURVE_MAX, G.v - 9 * dt);
@@ -349,13 +353,13 @@ function update(dt) {
   train.place(path, G.s, moved, dt);
   // steam
   puffAt += moved; idlePuff += dt;
-  if (puffAt > 1.7 || (moved === 0 && idlePuff > 0.7)) {
+  if (puffAt > 1.7 - G.climb * 0.5 || (moved === 0 && idlePuff > 0.7)) {
     puffAt = 0; idlePuff = 0; const a = path.at(G.s);
-    if (!world.hills.some((h) => Math.hypot(h.x - a.x, h.z - a.z) < 12)) steam.emit(train.chimney(), V(Math.sin(a.h) * G.v * 0.35, 3.4, Math.cos(a.h) * G.v * 0.35), moved ? 0.6 + G.v * 0.03 : 0.45, 1.7);
+    if (!world.hills.some((h) => Math.hypot(h.x - a.x, h.z - a.z) < 12)) steam.emit(train.chimney(), V(Math.sin(a.h) * G.v * 0.35, 3.4, Math.cos(a.h) * G.v * 0.35), moved ? 0.6 + G.v * 0.03 + G.climb * 0.45 : 0.45, 1.7);
   }
   steam.update(dt); sparks.update(dt);
   const live = G.mode === 'drive', r = G.v / MAX;
-  audio.loop('chuff-a', live && G.v > 0.3 ? 0.25 + r * 0.4 : 0, 0.5 + r * 0.9);
+  audio.loop('chuff-a', live && G.v > 0.3 ? 0.25 + r * 0.4 + G.climb * 0.25 : 0, 0.5 + r * 0.9);
   audio.loop('air-pump', live && G.v <= 0.3 ? 0.14 : 0);
 
   moveCamera(dt);
