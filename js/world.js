@@ -224,7 +224,7 @@ export function buildWorld(ch, path, seed) {
 
   // ---- stations, crossings ----
   const stops = [], keepOut = hills.map((h) => ({ x: h.x, z: h.z, r: 30 }));
-  const anim = [];
+  const anim = [], marks = hills.map((h) => ({ icon: '⛰️', x: h.x, z: h.z })); // marks = pictures for the map
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if ((p.code === 'P' || p.code === 'E') && pieces[i + 1]?.code === p.code) {
@@ -252,6 +252,7 @@ export function buildWorld(ch, path, seed) {
         if (ch.load === 'kids') anim.push((t) => { if (m.parent === group && !m.userData.busy) m.position.y = a.y + 0.98 + Math.abs(Math.sin(t * 4 + n)) * 0.35; });
       }
       stops.push({ type: end ? 'end' : 'station', s: p.s1 + 10, zone: 15, rim, waiting, pose: a, workshop: ws });
+      marks.push({ icon: '🧒', ...((q) => ({ x: q.x - Math.cos(q.h) * 14, z: q.z + Math.sin(q.h) * 14 }))(a), stop: stops.at(-1) });
       i++;
     } else if (p.code === 'X') {
       const c = path.at((p.s0 + p.s1) / 2), herd = [];
@@ -336,7 +337,7 @@ export function buildWorld(ch, path, seed) {
       const at = [];
       for (let j = 0; j < pts.length; j += 40) for (const d of [-130, -90, -60, 60, 90, 130]) {
         const [x, z] = out(pts[j], d); if (real(x, z) > -0.5 || ground(x, z) > -0.4 || at.some((b) => Math.hypot(b[0] - x, b[1] - z) < 55)) continue;
-        at.push([x, z]); const b = boat(); b.position.set(x, 0, z); b.rotation.y = R() * 6.28; b.scale.setScalar(1.3); group.add(b);
+        at.push([x, z]); marks.push({ icon: '⛵', x, z }); const b = boat(); b.position.set(x, 0, z); b.rotation.y = R() * 6.28; b.scale.setScalar(1.3); group.add(b);
         const ph = R() * 6; anim.push((t) => { b.position.y = Math.sin(t * 1.1 + ph) * 0.2; b.rotation.z = Math.sin(t * 0.9 + ph) * 0.05; });
       }
     }
@@ -362,7 +363,7 @@ export function buildWorld(ch, path, seed) {
       const drop = line[b][1] - line[a][1]; if (drop > 22 && !(net && line.slice(Math.max(0, a - 2), b + 2).some((q) => near(q[0], q[2]).d < 15))) found.push({ drop: drop - line[a][3] * 0.12, line: line.slice(Math.max(0, a - 1), b + 1) });
     }
     for (const f of found.sort((p, q) => q.drop - p.drop)) {
-      const [x, , z] = f.line[0]; if (done.length >= 7 || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < 70)) continue; done.push([x, z]);
+      const [x, , z] = f.line[0]; if (done.length >= 7 || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < 70)) continue; done.push([x, z]); marks.push({ icon: '💧', x, z });
       const L = f.line, tx = L.at(-1)[0] - x, tz = L.at(-1)[2] - z, n = Math.hypot(tx, tz) || 1, v = [], uv = []; let run = 0;
       const row = (q, i) => [-1, 1].map((e) => { const w = e * (3.4 - i / L.length * 1.4), px = q[0] - tz / n * w - tx / n * 1.2, pz = q[2] + tx / n * w - tz / n * 1.2; return [px, Math.max(q[1], ground(px, pz)) + 0.9, pz]; });
       for (let i = 0; i + 1 < L.length; i++) {
@@ -383,6 +384,7 @@ export function buildWorld(ch, path, seed) {
       if (!keepOut.some((k) => Math.hypot(k.x - ax, k.z - az) < k.r + 6) && (!best || rise > best.rise)) best = { ax, az, bx, bz, rise };
     }
     if (!best) return;
+    marks.push({ icon: '🚠', x: (best.ax + best.bx) / 2, z: (best.az + best.bz) / 2 });
     const { ax, az, bx, bz } = best, N = 46, line = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, x = ax + (bx - ax) * t, z = az + (bz - az) * t; return new THREE.Vector3(x, ground(x, z) + 13, z); });
     for (let k = 0; k < 14; k++) for (let i = 1; i < N; i++) line[i].y = Math.max(line[i].y, (line[i - 1].y + line[i + 1].y) / 2);
     const h = Math.atan2(bx - ax, bz - az), k = new Kit();
@@ -397,7 +399,7 @@ export function buildWorld(ch, path, seed) {
   }
 
   group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m.geometry) m.geometry.computeBoundingSphere(); });
-  return { group, gaps, stops, hills, anim, ground, arrows,
+  return { group, gaps, stops, hills, anim, ground, arrows, marks,
     dispose() { group.removeFromParent(); group.traverse((m) => { if (m.isInstancedMesh) m.dispose(); m.geometry?.dispose(); }); } };
 }
 

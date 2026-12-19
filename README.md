@@ -37,7 +37,7 @@ Then the journey home, through real landscapes shrunk to train size (the same pl
 
 **Free drive** (the green fork button on the title screen). Pick Bergen, Innsbruck or Lauterbrunnen and just drive: no
 track to build, no end. Two big arrows set the next switch, and a green strip on the track shows the way it is set. Every
-branch joins up again. Stopping at a station is optional; if he does, the children hop on.
+branch joins up again. Stopping at a station is optional; if he does, the children hop on. The round map turns with the train; a tap shows the whole railway, with the way ahead in green.
 
 **For a four-year-old:**
 - Big buttons, no reading needed (pictures, not words), and works on a phone or tablet.
@@ -56,6 +56,8 @@ Plain ES modules and three.js (`vendor/three`), no build step. It is a static si
   of climbs and descents (`MAX_STEEP` limits them). Houses (c) OpenStreetMap
   contributors (ODbL); heights from AWS Terrain Tiles (Mapzen and its sources). Both are credited in the game.
 - `js/network.js`: the free-drive railway: the loop with its switches, and the way the train takes through it.
+- `js/map.js`: the free-drive map. `icons/icon.svg` is the app icon; `node tools/make-icons.mjs` turns it into PNGs,
+  and `manifest.webmanifest` lets phones add the game to the home screen.
 - `js/world.js`: snow, railway, stations, bridges, tunnels. `js/models.js`: the train, people, animals, houses.
 - `js/main.js`: the game itself (title, build, drive) and the camera. `js/audio.js`: the recordings.
 - Add `?all` to the address to open every chapter.

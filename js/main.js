@@ -4,6 +4,7 @@ import { CHAPTERS, buildPath } from './chapters.js';
 import { PLACES, FREE } from './places.js';
 import { buildNetwork, Route } from './network.js';
 import { buildWorld, buildSky, buildSnow } from './world.js';
+import { RailMap } from './map.js';
 import { Train } from './models.js';
 import { Puffs, rng } from './kit.js';
 import * as audio from './audio.js';
@@ -34,7 +35,7 @@ const G = { mode: 'loading', n: 0, s: START, v: 0, lever: 0, time: 0, idle: 0, w
 const camPos = V(0, 20, -30), camLook = V();
 let snapCam = true;
 
-function setMode(m) { if (m !== 'drive') letGo(); G.mode = m; document.body.dataset.mode = m; G.idle = 0; hideHand(); }
+function setMode(m) { if (m !== 'drive') { letGo(); bigMap(false); } G.mode = m; document.body.dataset.mode = m; G.idle = 0; hideHand(); }
 
 function load(n) { G.n = n; G.free = null; enter(CHAPTERS[n], buildPath(CHAPTERS[n].track, CHAPTERS[n].place), n + 1); }
 function enter(ch, path, seed) {
@@ -298,8 +299,13 @@ async function startFree(id) {
   G.free = new Route(net, e.id, Math.max(40, e.length - 110)); // coming up to a switch
   enter({ ...ch, place: data, load: 'kids', trees: 700 }, net, 40 + CHAPTERS.indexOf(ch));
   G.path = G.free; G.s = G.free.start; train.place(G.path, G.s, 0, 0);
+  G.map = new RailMap(net, data, G.world.marks);
   startDrive(); showFork();
 }
+function bigMap(on) { if (on) { letGo(); leverId = null; } document.body.toggleAttribute('data-map', on); }
+function drawMap() { if (!G.free || G.mode !== 'drive') return; const big = document.body.hasAttribute('data-map'); G.map.draw($(big ? 'bigmap' : 'minimap'), G.free, G.s, G.time, big); }
+$('minimap').addEventListener('pointerdown', (e) => { e.preventDefault(); audio.unlock(); bigMap(true); });
+$('bigmap').addEventListener('pointerdown', (e) => { e.preventDefault(); bigMap(false); });
 function showFork() {
   const f = G.free, side = f.set[f.next];
   $('left').classList.toggle('on', side === 0); $('right').classList.toggle('on', side === 1);
@@ -462,9 +468,9 @@ await Promise.all(Object.entries(PLACES).map(([id, p]) => fetch(`places/${id}.bi
 showTitle();
 
 let last = performance.now();
-function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!G.paused) { update(dt); renderer.render(scene, camera); } requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!G.paused) { update(dt); renderer.render(scene, camera); drawMap(); } requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
 
 // for the tests: step time without waiting for frames
 window.game = { G, train, startFree, choose, audio, CURVE_MAX, MAX, CHAPTERS, startChapter, toScreen, setLever, info: renderer.info,
-  step(seconds) { for (let t = 0; t < seconds; t += 1 / 30) update(1 / 30); }, draw() { renderer.render(scene, camera); } };
+  step(seconds) { for (let t = 0; t < seconds; t += 1 / 30) update(1 / 30); }, draw() { renderer.render(scene, camera); drawMap(); } };

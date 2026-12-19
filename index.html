@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#0b1633">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Christmas Train">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Build the track, then drive the steam train through the snow.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Christmas Eve Express</title>
 <link rel="stylesheet" href="css/game.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
@@ -22,6 +29,7 @@
   </section>
   <div id="lands"></div>
   <div id="fork"><button id="left" aria-label="Left"><svg viewBox="0 0 100 100"><g><path d="M70 92V62C70 44 58 38 40 38" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round"/><path d="M46 10V66L8 38z" fill="currentColor"/></g></svg></button><button id="right" aria-label="Right"><svg viewBox="0 0 100 100"><g transform="translate(100 0) scale(-1 1)"><path d="M70 92V62C70 44 58 38 40 38" fill="none" stroke="currentColor" stroke-width="17" stroke-linecap="round"/><path d="M46 10V66L8 38z" fill="currentColor"/></g></svg></button></div>
+  <canvas id="minimap" role="button" aria-label="Map"></canvas><div id="mapbox"><canvas id="bigmap" role="button" aria-label="Close the map"></canvas><b>✕</b></div>
   <div id="tray" aria-label="Track pieces"></div>
   <div id="controls">
     <div id="cord"><i></i><button id="whistle" aria-label="Pull the horn"><svg viewBox="0 0 100 100"><path d="M50 0V20" stroke="#e9c48b" stroke-width="9"/><circle cx="50" cy="55" r="34" fill="none" stroke="#7a1a12" stroke-width="19"/><circle cx="50" cy="55" r="34" fill="none" stroke="#e0433f" stroke-width="13"/><path d="M27 34A31 31 0 0 1 50 24" fill="none" stroke="#ffb0a0" stroke-width="5" stroke-linecap="round"/></svg></button></div>
