@@ -31,8 +31,8 @@ and the chuff speed up with the train.
 
 **For a four-year-old:**
 - Big buttons, no reading needed (pictures, not words), and works on a phone or tablet.
-- Slow down for turns: turtle signs, a flashing lever and a line on the lever show when. Too fast, and the engine
-  rocks, then flops off the rails into the snow (nobody is hurt) and the level starts over.
+- No game over. Turtle signs, a flashing lever and a line on the lever show when to slow down for a turn. Too fast,
+  and the train rocks and slows itself. (Derailing was tried; the player didn't like it.)
 - Real recorded steam sounds: whistle, chuff, hiss of steam, bell, wheels on the rails (see `sounds/CREDITS.md`).
 
 ## Tech

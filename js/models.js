@@ -187,15 +187,5 @@ export class Train {
     const a = this.wheelList[0].rotation.x;
     for (const r of this.rods) r.position.set(r.position.x, WHEEL_R + 0.25 + Math.cos(a) * 0.35, -0.4 + Math.sin(a) * 0.35);
   }
-  // Off the rails: k 0..1, out = which side (+1 right, -1 left). The engine flops into the snow; the cars stay upright.
-  derail(k, out) {
-    const ease = k * (2 - k);
-    this.cars.forEach((c, i) => {
-      const h = c.g.rotation.y, d = out * ease * [5.5, 4, 2.4, 1.2, 0.4][i];
-      c.g.position.x -= Math.cos(h) * d; c.g.position.z += Math.sin(h) * d; c.g.position.y += Math.sin(Math.min(1, k * 1.6) * Math.PI) * [0.9, 0.5, 0.25, 0.1, 0][i] - ease * [0.1, 0.3, 0.2, 0, 0][i];
-      c.g.rotation.y -= out * ease * [0.5, -0.35, 0.25, -0.15, 0][i];
-      c.g.rotation.z += out * ease * [0.95, 0.35, 0.12, 0.06, 0][i] + Math.sin(k * 40 + i) * 0.06 * (1 - k);
-    });
-  }
   chimney() { return this.engine.localToWorld(new THREE.Vector3(0, 4.5, 2.2)); }
 }

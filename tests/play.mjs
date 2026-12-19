@@ -54,24 +54,11 @@ async function run(name) {
       await page.mouse.move(b.x + b.width / 2, y((await state()).lever)); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, y(f), { steps: 3 }); await page.mouse.up();
       assert.ok(Math.abs((await state()).lever - f) < 0.05, 'lever moves');
     };
-    if (n === 0 || n === 3) { // never slowing down: off the rails at the first turn, then the same level from the beginning
-      await lever(1);
-      let t = 0; while ((await state()).act !== 'derail' && t++ < 60) { if (n === 0 && await page.locator('#lever.down').count() && !warned) { warned = true; await shot('1w-slow-down'); } await step(0.25); }
-      assert.equal((await state()).act, 'derail', 'too fast in a turn derails'); assert.ok(warned, 'and the lever warned first');
-      await step(1.6); await shot(`${n + 1}y-derailed`); await step(2.5);
-      assert.deepEqual(await page.evaluate(() => [game.G.mode, game.G.n, game.G.world.gaps.some((g) => g.filled), game.G.act]), ['build', n, false, null], 'the level starts over');
-      for (const g of await page.evaluate(() => game.G.world.gaps.map((q) => q.kind))) {
-        await step(1.5); const to = await page.evaluate((k) => game.toScreen(game.G.world.gaps.find((q) => !q.filled && q.kind === k).center), g);
-        await dragTo(page.locator(`.piece[data-kind=${g}]:not(.used):not(.ghost)`).first(), to);
-      }
-      await step(4); assert.equal(await mode(), 'drive', 'and can be played again');
-    }
-    let cross = false, station = false, frames = 0, tunnel = false, bridge = false, secs = 0;
+    let turns = 0, cross = false, station = false, frames = 0, tunnel = false, bridge = false, secs = 0;
     for (; secs < 220 && (await mode()) === 'drive'; secs++) {
       const q = await state();
-      const bend = await page.evaluate(() => { const p = game.G.path.pieces.find((c) => c.kind === 'curve' && c.s1 > game.G.s); return p ? p.s0 - game.G.s : 999; });
-      const want = bend < 32 ? 0.55 : 1; // slow for turns, flat out otherwise
-      if (!q.act && Math.abs(q.lever - want) > 0.06) await lever(want);
+      if (!q.act && q.lever < 0.9) await lever(1); // flat out the whole way: nothing may go wrong
+      if (n === 0 && !warned && await page.locator('#lever.down').count()) { warned = true; await shot('1w-slow-down'); }
       await step(1);
       if (secs === 6) { // pull the horn cord, hold it, let go
         const b = await page.locator('#whistle').boundingBox(), horn = () => page.evaluate(() => game.audio.hornSounding());
@@ -85,10 +72,13 @@ async function run(name) {
       if (here === 'B' && !bridge) { bridge = true; await shot(`${n + 1}b-bridge`); }
       if (now.stop === 'cross' && now.left < 1 && !cross) { cross = true; await step(0.7); await shot(`${n + 1}x-reindeer`); }
       if (now.act === 'hop' && !station) { station = true; await step(1.2); await shot(`${n + 1}s-station`); }
-      assert.notEqual(now.act, 'derail', `${name} ch${n + 1} slow enough at ${now.s}`);
+      if (await page.evaluate(() => { const c = game.G.path.pieces.find((p) => game.G.s < p.s1); return c?.kind === 'curve' && game.G.s > c.s0 + 8 && !game.G.act; })) {
+        turns++; assert.ok(now.v <= 7.5, `slows itself in a turn (${now.v})`);
+      }
       const hit = await page.evaluate(() => game.G.world.stops.filter((c) => c.type === 'cross' && c.t < 1 && c.s < game.G.s - 0.6).length);
       assert.equal(hit, 0, 'never drives into the reindeer'); frames++;
     }
+    if (n === 0) assert.ok(turns && warned, 'turns were driven, and the lever warned');
     assert.equal(await mode(), 'done', `${name} ch${n + 1} finishes`);
     await step(2); await shot(`${n + 1}z-done`);
     const load = await page.evaluate(() => [game.train.slots.kids, game.train.slots.toys].map((l) => l.filter((q) => q.item).length));
