@@ -1,4 +1,4 @@
-// Plays all six chapters in headless Chromium with real touches/drags. Screenshots go to test-results/.
+// Plays all the chapters in headless Chromium with real touches/drags. Screenshots go to test-results/.
 //   node tests/play.mjs [portrait|landscape]   (default: both, side by side)
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -26,7 +26,7 @@ async function run(name) {
   await page.waitForFunction(() => window.game?.G.mode === 'title', null, { timeout: 60000 });
   await page.evaluate(() => { game.G.paused = true; });
   await step(1); await shot('title'); let warned = false;
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 9; n++) {
     if (n === 0) await page.locator('#play').dispatchEvent('click'); else await page.locator('#next').dispatchEvent('click');
     assert.equal(await mode(), 'build'); assert.equal(await page.evaluate(() => game.G.n), n);
     await step(3); await shot(`${n + 1}a-build`);
@@ -82,11 +82,11 @@ async function run(name) {
     assert.equal(await mode(), 'done', `${name} ch${n + 1} finishes`);
     await step(2); await shot(`${n + 1}z-done`);
     const load = await page.evaluate(() => [game.train.slots.kids, game.train.slots.toys].map((l) => l.filter((q) => q.item).length));
-    assert.deepEqual(load, [[4, 0], [4, 3], [8, 3], [8, 6], [8, 9], [0, 0]][n], 'everyone is aboard');
+    assert.deepEqual(load, [[4, 0], [4, 3], [8, 3], [8, 6], [8, 9], [0, 0], [0, 3], [4, 3], [4, 6]][n], 'everyone is aboard');
     console.log(`${name} chapter ${n + 1}: ${secs}s, draw calls ${await page.evaluate(() => game.info.render.calls)}, triangles ${await page.evaluate(() => game.info.render.triangles)}`);
   }
   await page.locator('#next').dispatchEvent('click'); assert.equal(await mode(), 'title');
-  assert.equal(await page.locator('#chapters .done').count(), 6);
+  assert.equal(await page.locator('#chapters .done').count(), 9);
   await step(1); await shot('title-all');
   assert.deepEqual(errors, []);
 }

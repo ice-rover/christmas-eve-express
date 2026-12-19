@@ -64,7 +64,7 @@ function gable(w, h, d) {
 }
 
 // A cosy building, front towards +z.
-export function house(wall, w = 6, h = 4, d = 6, roof = '#f4f8ff') {
+export function house(wall, w = 6, h = 4, d = 6, roof = '#f4f8ff', lights = true) {
   const g = new THREE.Group(), k = new Kit(), l = new Kit();
   k.box(w, h + 2, d, wall, 0, h / 2 - 1, 0).add(gable(w, w * 0.5, d), wall, 0, h, 0);
   const a = Math.atan2(w * 0.5, w / 2), len = Math.hypot(w * 0.5, w / 2) + 0.9;
@@ -74,7 +74,7 @@ export function house(wall, w = 6, h = 4, d = 6, roof = '#f4f8ff') {
   for (let x = -w / 2 + 1.1; x <= w / 2 - 1; x += (w - 2.2) / Math.max(1, Math.round((w - 2.2) / 3.4)))
     if (Math.abs(x) > 1) l.box(1.1, 1.2, 0.15, '#ffcf6a', x, h * 0.55, d / 2 + 0.05);
   for (const s of [-1, 1]) l.box(0.15, 1.2, 1.2, '#ffcf6a', s * (w / 2 + 0.03), h * 0.55, 0);
-  for (let i = 0; i <= w * 1.4; i++) { // fairy lights along the roof edge
+  if (lights) for (let i = 0; i <= w * 1.4; i++) { // fairy lights along the roof edge
     const t = i / (w * 1.4) * 2 - 1;
     l.ball(0.14, ['#ff5a4f', '#ffd75e', '#5ee07f', '#5ab8ff'][i % 4], t * (w / 2 + 0.2), h + (1 - Math.abs(t)) * w * 0.5 - 0.1, d / 2 + 0.65);
   }
@@ -110,6 +110,19 @@ export function christmasTree() {
   for (let i = 0; i < 34; i++) { const f = i / 34, a = i * 2.4, r = 2.15 * (1 - f) + 0.15; l.ball(0.13, ['#ff5a4f', '#ffd75e', '#5ee07f', '#5ab8ff'][i % 4], Math.cos(a) * r, 1.5 + f * 4.8, Math.sin(a) * r); }
   l.add(new THREE.OctahedronGeometry(0.5), '#ffe27a', 0, 6.8, 0);
   g.add(tree, l.mesh(glow)); g.scale.setScalar(1.6);
+  return g;
+}
+
+export function boat() {
+  const g = new THREE.Group();
+  g.add(new Kit().box(3, 1.4, 8, '#c8322b', 0, 0.5, 0).cone(1.5, 3, '#c8322b', 0, 0.5, 5.2, Math.PI / 2).box(2.2, 1.8, 3, '#f4f8ff', 0, 2, -1.2).cyl(0.1, 0.1, 4, '#555e75', 0, 4, 1).mesh(),
+    new Kit().box(2.3, 0.6, 2.2, '#ffcf6a', 0, 2.2, -1.2).ball(0.3, '#ffe27a', 0, 6, 1).ball(0.16, '#ff5a4f', 0, 4.8, 2.6).ball(0.16, '#5ee07f', 0, 4.8, -1).mesh(glow));
+  return g;
+}
+export function gondola() {
+  const g = new THREE.Group();
+  g.add(new Kit().box(0.2, 2.2, 0.2, '#555e75', 0, -1, 0).box(3, 0.3, 4, '#f4f8ff', 0, -2.1, 0).box(2.8, 0.9, 3.8, '#e0433f', 0, -4.1, 0).box(2.9, 0.2, 3.9, '#ffd75e', 0, -3.6, 0).mesh(),
+    new Kit().box(2.6, 1.4, 3.6, '#ffcf6a', 0, -2.9, 0).mesh(glow));
   return g;
 }
 

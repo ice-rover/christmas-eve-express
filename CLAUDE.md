@@ -21,6 +21,11 @@ The README has the game plan. Who and how:
   local git config). Never commit with the owner's personal email.
 - The pattern that works: build it, run the tests, then commit and push when they pass.
 
+## Real landscapes (levels 7-9)
+
+- The player asked for "more terrain like the Santa flight sim" (deck-the-halls). To add a place: add it to `PLACES` in
+  `tools/bake-places.mjs` and to `CHAPTERS`, then rerun the tool with a deck-the-halls checkout. Don't edit `js/places.js`.
+
 ## Tech (same approach as ice-rover/deck-the-halls, which can be borrowed from)
 
 - three.js r170 vendored in `vendor/three` through an import map. Plain ES modules, no build step.

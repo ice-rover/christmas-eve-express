@@ -1,6 +1,7 @@
 // The game: title -> build (fill the gaps) -> drive -> done.
 import * as THREE from 'three';
 import { CHAPTERS, buildPath } from './chapters.js';
+import { PLACES } from './places.js';
 import { buildWorld, buildSky, buildSnow } from './world.js';
 import { Train } from './models.js';
 import { Puffs, rng } from './kit.js';
@@ -36,11 +37,13 @@ function setMode(m) { if (m !== 'drive') letGo(); G.mode = m; document.body.data
 
 function load(n) {
   G.world?.dispose();
-  G.n = n; G.path = buildPath(CHAPTERS[n].track);
+  G.n = n; G.path = buildPath(CHAPTERS[n].track, CHAPTERS[n].place);
   G.world = buildWorld(CHAPTERS[n], G.path, n + 1); scene.add(G.world.group);
   G.s = START; G.v = 0; G.act = null; train.wobble = 0; G.crossed.clear(); setLever(0); steam.clear(); sparks.clear();
+  const far = !!CHAPTERS[n].place; scene.fog.near = far ? 110 : 60; scene.fog.far = far ? 850 : 330; // clear air, to see the mountains
   let kids = 0, toys = 0;
-  for (const c of CHAPTERS.slice(0, n)) { if (c.load === 'kids') kids += 4; if (c.load === 'toys') toys += 3; }
+  for (const c of CHAPTERS.slice(0, n)) { if (c.aurora) kids = toys = 0; // everyone got off at the workshop
+    if (c.load === 'kids') kids += 4; if (c.load === 'toys') toys += 3; }
   train.setLoad(kids, toys);
   for (const st of G.world.stops) st.place?.(0);
   sky.aurora.visible = !!CHAPTERS[n].aurora;
@@ -271,7 +274,7 @@ function runHops(act, dt) {
   return !busy && act.t > 1 + act.hops.length * act.gap + 0.5;
 }
 function finish() {
-  G.act = null; setMode('done'); $('stars').textContent = G.n === CHAPTERS.length - 1 ? '🎄⭐🎄' : '⭐';
+  G.act = null; setMode('done'); $('stars').textContent = CHAPTERS[G.n].aurora || G.n === CHAPTERS.length - 1 ? '🎄⭐🎄' : '⭐';
   if (G.n + 1 > doneCount) { doneCount = G.n + 1; localStorage.setItem('cee-done', doneCount); }
   audio.play('whistle-c', 0.6);
 }
@@ -395,7 +398,11 @@ const muteIcon = () => { $('mute').textContent = audio.isMuted() ? '🔇' : '�
 $('mute').onclick = () => { audio.unlock(); audio.toggleMute(); muteIcon(); };
 $('info').onclick = () => $('credits').showModal();
 addEventListener('contextmenu', (e) => e.preventDefault());
-muteIcon(); resize(); showTitle();
+muteIcon(); resize();
+// the heights of the real landscapes; without them those levels get made-up hills
+await Promise.all(Object.entries(PLACES).map(([id, p]) => fetch(`places/${id}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+  .then((b) => { p.heights = new Int16Array(b); }).catch((e) => console.warn('landscape', id, e))));
+showTitle();
 
 let last = performance.now();
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!G.paused) { update(dt); renderer.render(scene, camera); } requestAnimationFrame(frame); }

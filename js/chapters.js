@@ -1,6 +1,8 @@
-// The six chapters. A track is a list of pieces:
+// The chapters. A track is a list of pieces:
 //   S straight · L/R 45° curve · B bridge · T tunnel · P platform (a pair = one stop) · X reindeer crossing · E the end station
 // "*" in front = a gap the player fills. "+"/"-" after = the piece climbs/descends.
+import { PLACES } from './places.js';
+
 export const CHAPTERS = [
   { id: 'village', icon: '🏠', track: 'S S S S *S S L S S R S P P S S R S S L S S S S E E S S S',
     decoys: [], load: 'kids', trees: 130, houses: 26, hill: 3 },
@@ -14,17 +16,23 @@ export const CHAPTERS = [
     decoys: ['tunnel'], load: 'toys', trees: 260, houses: 4, hill: 5 },
   { id: 'northpole', icon: '⭐', track: 'S S S S *S S *B S *T S *R S S L S S S X S S L S S R S S S E E S S S',
     decoys: ['curve'], load: null, trees: 150, houses: 14, hill: 6, aurora: true },
+  // The journey home, through real landscapes shrunk to train size (routes made by tools/bake-places.mjs).
+  { id: 'bergen', icon: '🌊', decoys: ['tunnel'], load: 'toys', trees: 520, houses: 0, hill: 6, boats: true },
+  { id: 'innsbruck', icon: '🚠', decoys: ['bridge'], load: 'kids', trees: 650, houses: 0, hill: 6, cable: true },
+  { id: 'lauterbrunnen', icon: '🏔️', decoys: ['tunnel'], load: 'toys', trees: 520, houses: 0, hill: 6, falls: true },
 ];
+for (const c of CHAPTERS) if (PLACES[c.id]) { c.place = PLACES[c.id]; c.track = c.place.track; }
 
 export const KIND = { S: 'straight', P: 'straight', X: 'straight', E: 'straight', L: 'curve', R: 'curve', B: 'bridge', T: 'tunnel' };
 const LENGTH = { B: 18, T: 18 };
 const STEP = 0.5;
 
 // Turns a chapter's track into evenly spaced samples {x,y,z,h} plus the pieces (with their start/end distance).
-export function buildPath(track) {
+// A place (js/places.js) also says where on its real map the line starts, and how high the line is every 4 units.
+export function buildPath(track, place = null) {
   const pieces = [];
-  const pts = [{ x: 0, y: 0, z: 0, h: 0 }];
-  let [x, y, z, h] = [0, 0, 0, 0];
+  let [x, z, h] = place ? place.start : [0, 0, 0], y = 0;
+  const pts = [{ x, y, z, h }];
   for (const token of track.split(/\s+/)) {
     const [, star, code, slope] = token.match(/^(\*?)([SLRBTPXE])([+-]?)$/);
     const len = LENGTH[code] || 12;
@@ -40,7 +48,10 @@ export function buildPath(track) {
     pieces.push({ code, kind: KIND[code], gap: !!star, i0: from, i1: pts.length - 1, s0: from * STEP, s1: (pts.length - 1) * STEP });
   }
   // round off the corners where a climb starts or stops
-  const ys = pts.map((p) => p.y);
+  const ys = pts.map((p, i) => {
+    if (!place?.y) return p.y;
+    const k = Math.min(place.y.length - 2, Math.floor(i / 8)), t = Math.min(1, i / 8 - k); return place.y[k] * (1 - t) + place.y[k + 1] * t;
+  });
   pts.forEach((p, i) => {
     let sum = 0, c = 0;
     for (let k = -10; k <= 10; k++) { const v = ys[Math.min(ys.length - 1, Math.max(0, i + k))]; sum += v; c++; }
