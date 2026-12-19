@@ -10,7 +10,8 @@ import { Puffs, rng } from './kit.js';
 import * as audio from './audio.js';
 
 const $ = (id) => document.getElementById(id);
-const FREE_MAX = 14, MAX = 11.5, CURVE_MAX = 7, START = 33; // above CURVE_MAX in a turn the train rocks and slows itself
+const FREE_MAX = 14, MAX = 11.5, CURVE_MAX = 7, START = 33, NEAR = 120; // NEAR = how far before a switch the arrows come up
+// above CURVE_MAX in a turn the train rocks and slows itself
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ---- scene ----
@@ -309,10 +310,11 @@ $('bigmap').addEventListener('pointerdown', (e) => { e.preventDefault(); bigMap(
 function showFork() {
   const f = G.free, side = f.set[f.next];
   $('left').classList.toggle('on', side === 0); $('right').classList.toggle('on', side === 1);
+  $('fork').classList.toggle('near', f.left < NEAR);
   for (const a of G.world.arrows) a.m.visible = a.node === f.next && a.side === side;
 }
 function choose(side) {
-  audio.unlock(); G.idle = 0; if (!G.free || G.mode !== 'drive') return;
+  audio.unlock(); G.idle = 0; if (!G.free || G.mode !== 'drive' || G.free.left >= NEAR) return;
   if (G.free.set[G.free.next] !== side) audio.play('coal-shovel', 0.8, 1.1, 1.62, 0.35); // the switch clunks over
   G.free.choose(side); G.free.follow(G.s); showFork();
 }
@@ -325,8 +327,8 @@ function driveFree(dt) {
   G.v += Math.min(Math.max(G.lever * FREE_MAX * (1 - steep) - G.v, -7 * dt), 3.2 * dt);
   if (G.lever === 0 && G.v < 0.05) G.v = 0;
   $('lever').classList.remove('down'); $('lever').classList.toggle('up', G.lever === 0 && G.v === 0 && G.idle > 1.5);
-  const moved = G.v * dt, was = route.next; G.s += moved; route.follow(G.s);
-  if (route.next !== was) showFork();
+  const moved = G.v * dt, was = route.next, far = route.left >= NEAR; G.s += moved; route.follow(G.s);
+  if (route.next !== was || far !== (route.left >= NEAR)) showFork();
   if (G.v === 0) { // stopping at a station is up to the driver; then the children hop on
     const here = route.global(G.s), st = G.world.stops.find((q) => !q.done && Math.abs(q.s - here) < q.zone + 4);
     if (st && G.lever === 0 && train.slots.kids.some((q) => !q.item)) arrive(st);

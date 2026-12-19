@@ -93,7 +93,7 @@ async function run(name) {
     await page.locator(`#lands [data-id=${id}]`).dispatchEvent('click');
     await page.waitForFunction(() => game.G.mode === 'drive' && game.G.free, null, { timeout: 60000 });
     await step(1); await shot(`free-${id}-0`);
-    const tap = async (sel) => { const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.up(); };
+    const tap = async (sel) => { await page.locator(sel).waitFor({ state: "visible", timeout: 5000 }); const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.up(); };
     const b = await page.locator('#lever').boundingBox();
     const lever = async (f) => { const y = (v) => b.y + b.height - 42 - v * (b.height - 84); await page.mouse.move(b.x + b.width / 2, y((await state()).lever)); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, y(f), { steps: 3 }); await page.mouse.up(); };
     // the map: a tap makes it big, the arrows still work (and the green way follows them), another tap puts it away
@@ -103,12 +103,17 @@ async function run(name) {
     assert.ok(await colours('#minimap') > 15, 'the small map is drawn');
     await tap('#minimap'); await shot(`free-${id}-map`); assert.ok(await page.locator('#bigmap').isVisible()); assert.ok(await colours('#bigmap') > 15, 'the big map is drawn');
     const wayEnd = () => page.evaluate(() => { const g = game.G, p = g.map.ahead(g.free, g.s).at(-1), f = g.free, e = f.net.outs[f.next][f.set[f.next]], q = f.net.pts[e.i1]; return [Math.hypot(p.x - q.x, p.z - q.z), e.id]; });
+    const near = () => page.evaluate(() => [game.G.free.left < 120, document.querySelector('#fork').classList.contains('near')]);
+    await page.evaluate(() => game.setLever(1)); for (let i = 0; i < 60 && !(await near())[0]; i++) await step(0.3); await page.evaluate(() => game.setLever(0)); await page.waitForTimeout(450);
+    assert.ok(await page.locator('#left').isVisible(), 'the arrows are there near a switch');
     const ways = []; for (const q of ['#left', '#right']) { await tap(q); const [off, e] = await wayEnd(); assert.ok(off < 0.01, 'the green way is the one chosen'); ways.push(e); } assert.notEqual(ways[0], ways[1]);
     await tap('#bigmap'); assert.ok(!(await page.locator('#bigmap').isVisible())); assert.ok(await page.locator('#minimap').isVisible());
     await lever(1);
-    const seen = new Set(); let turns = 0, boarded = 0;
+    const seen = new Set(); let turns = 0, boarded = 0, hidden = false;
     for (let k = 0; k < 1600 && (seen.size < 12 || boarded < 2); k++) {
       const q = await page.evaluate(() => { const f = game.G.free; return { next: f.next, left: f.left, outs: f.net.outs[f.next].map((e) => e.id), edge: f.here.e.id }; });
+      const [close, shown] = await near(); assert.equal(shown, close, 'arrows only near a switch');
+      if (!close && !hidden) { hidden = true; await page.waitForTimeout(450); assert.ok(!(await page.locator('#left').isVisible())); await shot(`free-${id}-no-arrows`); }
       if (q.left < 20) { // choose the way that is new, with the arrow buttons, and check the train takes it
         const side = seen.has(q.outs[0]) ? (seen.has(q.outs[1]) ? k % 2 : 1) : 0; await tap(side ? '#right' : '#left');
         if (turns < 2) await shot(`free-${id}-switch${turns}`);
@@ -124,6 +129,7 @@ async function run(name) {
       }
     }
     assert.equal(seen.size, 12, `${id}: every line was driven, not just ${[...seen]}`); assert.equal(boarded, 2, `${id}: both stations`);
+    assert.ok(hidden, 'the arrows hide between switches');
     console.log(`${name} free ${id}: ${turns} switches, draw calls ${await page.evaluate(() => game.info.render.calls)}, triangles ${await page.evaluate(() => game.info.render.triangles)}`);
     await page.locator('#home').dispatchEvent('click'); assert.equal(await mode(), 'title');
   }

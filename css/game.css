@@ -25,6 +25,8 @@ h1 { font-size: clamp(30px, 8.5vw, 64px); line-height: 1.05; margin: 0; text-ali
 #fork { display: none; position: absolute; left: 0; right: 0; top: calc(76px + env(safe-area-inset-top)); justify-content: center; gap: 22px; z-index: 2; }
 [data-mode=drive][data-free] #fork { display: flex; }
 #fork button { width: 108px; height: 108px; border-radius: 30px; padding: 12px; color: #ffffffb0; background: #12224bcc; border: 5px solid #ffffff66; }
+#ui #fork button { transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.6, 1), visibility 0.35s; }
+#ui #fork:not(.near) button { transform: scale(0); visibility: hidden; pointer-events: none; }
 #fork button.on { color: #0b3a1c; background: #4dff7c; border-color: #fff; box-shadow: 0 0 22px #4dff7c; }
 [data-free] #mark { display: none; }
 /* the map: a small round one, and the whole railway after a tap */

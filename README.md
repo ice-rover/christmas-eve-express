@@ -36,7 +36,7 @@ Then the journey home, through real landscapes shrunk to train size (the same pl
 9. **Lauterbrunnen.** Between huge Swiss cliffs with waterfalls.
 
 **Free drive** (the green fork button on the title screen). Pick Bergen, Innsbruck or Lauterbrunnen and just drive: no
-track to build, no end. Two big arrows set the next switch, and a green strip on the track shows the way it is set. Every
+track to build, no end. Two big arrows come up near a switch and set it, and a green strip on the track shows the way it is set. Every
 branch joins up again. Stopping at a station is optional; if he does, the children hop on. The round map turns with the train; a tap shows the whole railway, with the way ahead in green.
 
 **For a four-year-old:**
