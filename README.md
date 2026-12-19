@@ -1,0 +1,45 @@
+# Christmas Eve Express
+
+A steam-train game for a four-year-old who is good at games. On Christmas Eve a little steam engine carries
+children and toys through a snowy night to the North Pole. In each chapter you **fill the gaps in the track**, then
+**drive the train** along it.
+
+Play: https://ice-rover.github.io/christmas-eve-express/ (GitHub Pages, from `main`)
+
+This is an original story and world. It is not based on any book or film, and it uses no characters, names or
+scenes from one.
+
+## The plan
+
+**Build, then drive.** Each chapter shows a snowy map with a railway that has gaps in it. Big track pieces wait in
+a tray: straight, curve, bridge (over water) and tunnel (through a hill). Drag a piece into a glowing gap. If it's
+the right kind it turns itself to fit and clicks in; if not, it hops back to the tray. There's no failing. When
+every gap is filled the engine whistles and it's "All aboard!"
+
+**Drive.** The view moves behind the engine. There's one big lever: push it for faster, pull it back to brake.
+There's a whistle button, and you stop at the glowing platform to pick up passengers or load toys. Puffs of steam
+and the chuff speed up with the train.
+
+**Chapters** (each one adds a little more):
+
+1. **Snowy Village.** One straight gap. Pick up the children at the station.
+2. **Pine Forest.** Two gaps, including a curve.
+3. **Frozen Lake.** A bridge piece over the ice.
+4. **Snowy Mountain.** A tunnel through the hill, then a climb.
+5. **Reindeer Crossing.** Slow down and wait while reindeer cross the line.
+6. **The North Pole.** The last gaps, then arrive at the toy workshop under the northern lights.
+
+**For a four-year-old:**
+- Big buttons, no reading needed (pictures, not words), and works on a phone or tablet.
+- No game over: going too fast on a curve just makes the engine wobble and slow down.
+- Real recorded steam sounds: whistle, chuff, hiss of steam, bell, wheels on the rails (see `sounds/CREDITS.md`).
+
+## Tech
+
+Plain ES modules and three.js (`vendor/three`), no build step. It is a static site, so it runs from GitHub Pages
+and, with a service worker, offline once loaded. `tools/serve-static.mjs` serves it for the tests.
+
+```
+npm install          # playwright for the tests
+npm run serve        # http://localhost:8000
+```

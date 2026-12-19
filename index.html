@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Christmas Eve Express</title>
+<style>
+  html, body { margin: 0; height: 100%; background: linear-gradient(#0b1633, #1d3266 70%, #e8f0ff 70%); color: #fff;
+    font-family: system-ui, sans-serif; overflow: hidden; }
+  main { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  h1 { font-size: clamp(28px, 7vw, 56px); margin: 0 0 8px; color: #ffd75e; text-shadow: 0 2px 8px #000a; }
+  p { font-size: clamp(16px, 3.5vw, 22px); margin: 0; opacity: 0.85; }
+  .train { font-size: clamp(64px, 18vw, 140px); animation: chug 6s linear infinite; position: absolute; bottom: 26%; }
+  @keyframes chug { from { left: -30%; } to { left: 110%; } }
+  .snow { position: absolute; inset: 0; background-image: radial-gradient(#fff 1.5px, transparent 2px);
+    background-size: 40px 40px; animation: fall 8s linear infinite; opacity: 0.6; }
+  @keyframes fall { to { background-position: 20px 400px; } }
+</style>
+</head>
+<body>
+<div class="snow"></div>
+<main><div><h1>Christmas Eve Express</h1><p>All aboard soon! The track is being built.</p></div></main>
+<div class="train">🚂🚃🚃</div>
+</body>
+</html>
