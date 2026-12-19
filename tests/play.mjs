@@ -1,12 +1,12 @@
 // Plays all the chapters in headless Chromium with real touches/drags. Screenshots go to test-results/.
-//   node tests/play.mjs [portrait|landscape]   (default: both, side by side)
+//   node tests/play.mjs [portrait|landscape|both] [free]   (default: both, side by side; free = only the free-drive part)
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { serveStatic } from '../tools/serve-static.mjs';
 
 const VIEWS = { portrait: { width: 390, height: 780 }, landscape: { width: 844, height: 390 } };
-const which = process.argv[2] ? [process.argv[2]] : Object.keys(VIEWS);
+const freeOnly = process.argv[3] === 'free', which = process.argv[2] && process.argv[2] !== 'both' ? [process.argv[2]] : Object.keys(VIEWS);
 const out = new URL('../test-results/', import.meta.url).pathname;
 await mkdir(out, { recursive: true });
 const server = await serveStatic(new URL('..', import.meta.url).pathname);
@@ -26,7 +26,7 @@ async function run(name) {
   await page.waitForFunction(() => window.game?.G.mode === 'title', null, { timeout: 60000 });
   await page.evaluate(() => { game.G.paused = true; });
   await step(1); await shot('title'); let warned = false;
-  for (let n = 0; n < 9; n++) {
+  for (let n = 0; n < 9 && !freeOnly; n++) {
     if (n === 0) await page.locator('#play').dispatchEvent('click'); else await page.locator('#next').dispatchEvent('click');
     assert.equal(await mode(), 'build'); assert.equal(await page.evaluate(() => game.G.n), n);
     await step(3); await shot(`${n + 1}a-build`);
@@ -85,9 +85,39 @@ async function run(name) {
     assert.deepEqual(load, [[4, 0], [4, 3], [8, 3], [8, 6], [8, 9], [0, 0], [0, 3], [4, 3], [4, 6]][n], 'everyone is aboard');
     console.log(`${name} chapter ${n + 1}: ${secs}s, draw calls ${await page.evaluate(() => game.info.render.calls)}, triangles ${await page.evaluate(() => game.info.render.triangles)}`);
   }
-  await page.locator('#next').dispatchEvent('click'); assert.equal(await mode(), 'title');
-  assert.equal(await page.locator('#chapters .done').count(), 9);
+  if (!freeOnly) { await page.locator('#next').dispatchEvent('click'); assert.equal(await mode(), 'title'); assert.equal(await page.locator('#chapters .done').count(), 9); }
   await step(1); await shot('title-all');
+  // free drive, in every landscape
+  for (const id of ['bergen', 'innsbruck', 'lauterbrunnen']) {
+    await page.locator('#freeplay').dispatchEvent('click'); if (id === 'bergen') await shot('free-choose');
+    await page.locator(`#lands [data-id=${id}]`).dispatchEvent('click');
+    await page.waitForFunction(() => game.G.mode === 'drive' && game.G.free, null, { timeout: 60000 });
+    await step(1); await shot(`free-${id}-0`);
+    const tap = async (sel) => { const b = await page.locator(sel).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.up(); };
+    const b = await page.locator('#lever').boundingBox();
+    const lever = async (f) => { const y = (v) => b.y + b.height - 42 - v * (b.height - 84); await page.mouse.move(b.x + b.width / 2, y((await state()).lever)); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, y(f), { steps: 3 }); await page.mouse.up(); };
+    await lever(1);
+    const seen = new Set(); let turns = 0, boarded = 0;
+    for (let k = 0; k < 1600 && (seen.size < 12 || boarded < 2); k++) {
+      const q = await page.evaluate(() => { const f = game.G.free; return { next: f.next, left: f.left, outs: f.net.outs[f.next].map((e) => e.id), edge: f.here.e.id }; });
+      if (q.left < 20) { // choose the way that is new, with the arrow buttons, and check the train takes it
+        const side = seen.has(q.outs[0]) ? (seen.has(q.outs[1]) ? k % 2 : 1) : 0; await tap(side ? '#right' : '#left');
+        if (turns < 2) await shot(`free-${id}-switch${turns}`);
+        for (let w = 0; w < 12 && (await page.evaluate(() => game.G.free.here.e.id)) !== q.outs[side]; w++) { await step(0.5); assert.notEqual(await page.evaluate(() => game.G.free.here.e.id), q.outs[1 - side], 'goes the way the arrow says'); }
+        assert.equal(await page.evaluate(() => game.G.free.here.e.id), q.outs[side]); seen.add(q.outs[side]); turns++;
+      } else { seen.add(q.edge); await step(q.left > 45 ? 0.8 : 0.5); }
+      if (k % 25 === 12 && k < 110) await shot(`free-${id}-${(k + 13) / 25}`);
+      // stop at a station if one is right here, and pick up the children
+      if (await page.evaluate(() => { const g = game.G, h = g.free.global(g.s); return g.world.stops.some((t) => !t.done && Math.abs(t.s - 12 - h) < 6); })) {
+        const before = await page.evaluate(() => game.train.slots.kids.filter((s) => s.item).length);
+        await lever(0); await step(3.5); if (!boarded) await shot(`free-${id}-station`); await step(6);
+        assert.equal(await page.evaluate(() => game.train.slots.kids.filter((s) => s.item).length), before + 4, 'children hop on'); boarded++; await lever(1);
+      }
+    }
+    assert.equal(seen.size, 12, `${id}: every line was driven, not just ${[...seen]}`); assert.equal(boarded, 2, `${id}: both stations`);
+    console.log(`${name} free ${id}: ${turns} switches, draw calls ${await page.evaluate(() => game.info.render.calls)}, triangles ${await page.evaluate(() => game.info.render.triangles)}`);
+    await page.locator('#home').dispatchEvent('click'); assert.equal(await mode(), 'title');
+  }
   assert.deepEqual(errors, []);
 }
 try { const r = await Promise.allSettled(which.map(run)); for (const q of r) if (q.status === 'rejected') { console.error(q.reason); process.exitCode = 1; } } finally { await browser.close(); server.close(); }

@@ -25,6 +25,8 @@ The README has the game plan. Who and how:
 
 - The player asked for "more terrain like the Santa flight sim" (deck-the-halls). To add a place: add it to `PLACES` in
   `tools/bake-places.mjs` and to `CHAPTERS`, then rerun the tool with a deck-the-halls checkout. Don't edit `js/places.js`.
+- The tool also fits a free-drive railway with switches to each place. With a place id as an extra argument it only tries
+  that one and writes nothing.
 
 ## Tech (same approach as ice-rover/deck-the-halls, which can be borrowed from)
 

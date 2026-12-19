@@ -42,7 +42,16 @@ export function buildWorld(ch, path, seed) {
   const hills = pieces.filter((p) => p.code === 'T').map((p) => path.at((p.s0 + p.s1) / 2));
   const onBridge = new Uint8Array(pts.length);
   for (const p of pieces) if (p.code === 'B') onBridge.fill(1, p.i0 + 1, p.i1);
-  const near = (x, z) => { // distance to the line, and to the line without its bridges
+  const net = path.edges || null; // free drive: many lines that meet at switches
+  const cells = new Map(), cellOf = (v) => Math.floor(v / 20), nearby = (x, z, see) => { for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const c = cells.get((cellOf(x) + a) * 4096 + cellOf(z) + b); if (c) for (const j of c) see(j); } };
+  if (net) for (let j = 0; j < pts.length; j += 2) { const k = cellOf(pts[j].x) * 4096 + cellOf(pts[j].z); if (cells.has(k)) cells.get(k).push(j); else cells.set(k, [j]); }
+  const near = (x, z) => { // the same as nearest(), but a big railway only looks around the spot (further than 60 counts as far away)
+    if (!net) return nearest(x, z);
+    let best = 1e9, land = 1e9, i = 0;
+    nearby(x, z, (j) => { const d = (pts[j].x - x) ** 2 + (pts[j].z - z) ** 2; if (d < best) { best = d; i = j; } if (!onBridge[j] && d < land) land = d; });
+    return { d: Math.sqrt(best), land: Math.sqrt(land), y: pts[i].y, i };
+  };
+  const nearest = (x, z) => { // distance to the line, and to the line without its bridges
     let best = 1e9, land = 1e9, i = 0;
     for (let j = 0; j < pts.length; j += 2) {
       const d = (pts[j].x - x) ** 2 + (pts[j].z - z) ** 2;
@@ -96,7 +105,7 @@ export function buildWorld(ch, path, seed) {
   }
   }
   function landscape() {
-    const X = gridLines(box.min.x + 65, box.max.x - 65, 3, 560), Z = gridLines(box.min.y + 65, box.max.y - 65, 3, 560);
+    const X = gridLines(box.min.x + 65, box.max.x - 65, net ? 3.6 : 3, 560), Z = gridLines(box.min.y + 65, box.max.y - 65, net ? 3.6 : 3, 560);
     const pos = new Float32Array(X.length * Z.length * 3), idx = [], wet = new Float32Array(X.length * Z.length);
     Z.forEach((z, j) => X.forEach((x, i) => {
       const k = j * X.length + i, inside = x > box.min.x + 55 && x < box.max.x - 55 && z > box.min.y + 55 && z < box.max.y - 55;
@@ -204,7 +213,14 @@ export function buildWorld(ch, path, seed) {
     gaps.push({ piece: p, kind: p.kind, center: new THREE.Vector3(c.x, c.y, c.z), made, before, strip, filled: false, drop: 1,
       ends: [p.i0, p.i1].map((i) => new THREE.Vector3(pts[i].x, pts[i].y, pts[i].z)) });
   }
-  if (from < pts.length - 1) group.add(railway(from, pts.length - 1));
+  const arrows = []; // free drive: a green strip shows which way the next switch is set
+  if (net) {
+    for (const e of net) group.add(railway(e.i0, e.i1));
+    const green = new THREE.MeshBasicMaterial({ color: '#4dff7c', side: THREE.DoubleSide });
+    for (const [node, list] of Object.entries(path.outs)) if (list.length > 1) list.forEach((e, side) => {
+      const m = new THREE.Mesh(sweep(pts, e.i0 + 4, e.i0 + 110, [[-0.6, 0.12], [0.6, 0.12]], false), green); m.visible = false; group.add(m); arrows.push({ node, side, m });
+    });
+  } else if (from < pts.length - 1) group.add(railway(from, pts.length - 1));
 
   // ---- stations, crossings ----
   const stops = [], keepOut = hills.map((h) => ({ x: h.x, z: h.z, r: 30 }));
@@ -287,6 +303,7 @@ export function buildWorld(ch, path, seed) {
     group.add(b); keepOut.push({ x: q.x, z: q.z, r: 5 });
   }
   if (place) realSights();
+  if (!net) { const c = path.at(42); keepOut.push({ x: c.x - Math.cos(c.h) * 13, z: c.z + Math.sin(c.h) * 13, r: 10 }); } // no trees in front of the title picture
   const trees = new THREE.InstancedMesh(treeGeo(), solid, ch.trees), o = new THREE.Object3D();
   let n = 0;
   for (let i = 0; i < ch.trees; i++) {
@@ -309,7 +326,7 @@ export function buildWorld(ch, path, seed) {
       const mine = spots.filter((_, i) => i % kinds === v); if (!mine.length) continue;
       const parts = house(WALLS[v], 5.4 + v * 0.5, 3.4 + (v % 3) * 0.7, 5.4 + (v % 2), '#f4f8ff', false).children.map((m) => new THREE.InstancedMesh(m.geometry, m.material, mine.length));
       mine.forEach(([x, z], i) => {
-        const p = pts[near(x, z).i]; o3.position.set(x, ground(x, z) - 0.1, z); o3.rotation.y = Math.atan2(p.x - x, p.z - z); o3.updateMatrix();
+        const p = pts[nearest(x, z).i]; o3.position.set(x, ground(x, z) - 0.1, z); o3.rotation.y = Math.atan2(p.x - x, p.z - z); o3.updateMatrix();
         for (const m of parts) m.setMatrixAt(i, o3.matrix); keepOut.push({ x, z, r: 4.5 });
       });
       for (const m of parts) { m.computeBoundingSphere(); group.add(m); }
@@ -322,6 +339,11 @@ export function buildWorld(ch, path, seed) {
         at.push([x, z]); const b = boat(); b.position.set(x, 0, z); b.rotation.y = R() * 6.28; b.scale.setScalar(1.3); group.add(b);
         const ph = R() * 6; anim.push((t) => { b.position.y = Math.sin(t * 1.1 + ph) * 0.2; b.rotation.z = Math.sin(t * 0.9 + ph) * 0.05; });
       }
+    }
+    if (net) for (let i = 0; i < 12; i++) { // reindeer beside the line
+      const q = spot(30, 4); if (!q) continue;
+      const r = reindeer(i === 0), y = ground(q.x, q.z) - 0.1; r.position.set(q.x, y, q.z); r.rotation.y = R() * 6.28; r.scale.setScalar(0.8 + R() * 0.3); group.add(r); keepOut.push({ x: q.x, z: q.z, r: 3 });
+      anim.push((t) => { r.position.y = y + Math.max(0, Math.sin(t * 2 + i * 1.7) - 0.8) * 2; });
     }
     if (ch.falls) waterfalls(out);
     if (ch.cable) cableCar(out);
@@ -337,7 +359,7 @@ export function buildWorld(ch, path, seed) {
       const line = []; for (let d = 24; d < 300; d += 4) { const [x, z] = out(pts[j], d * s); line.push([x, ground(x, z), z, d]); }
       let a = line.findIndex((q, i) => line[i + 3] && line[i + 3][1] - q[1] > 12); if (a < 0) continue;
       let b = a + 1; while (line[b + 1] && line[b + 1][1] - line[b][1] > 2.2) b++;
-      const drop = line[b][1] - line[a][1]; if (drop > 22) found.push({ drop: drop - line[a][3] * 0.12, line: line.slice(Math.max(0, a - 1), b + 1) });
+      const drop = line[b][1] - line[a][1]; if (drop > 22 && !(net && line.slice(Math.max(0, a - 2), b + 2).some((q) => near(q[0], q[2]).d < 15))) found.push({ drop: drop - line[a][3] * 0.12, line: line.slice(Math.max(0, a - 1), b + 1) });
     }
     for (const f of found.sort((p, q) => q.drop - p.drop)) {
       const [x, , z] = f.line[0]; if (done.length >= 7 || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < 70)) continue; done.push([x, z]);
@@ -357,13 +379,14 @@ export function buildWorld(ch, path, seed) {
     let best = null;
     for (let j = 120; j < pts.length - 60; j += 20) for (const s of [-1, 1]) {
       const [ax, az] = out(pts[j], 30 * s), [bx, bz] = out(pts[j], 230 * s), rise = ground(bx, bz) - ground(ax, az);
+      if (net && (near(ax, az).d < 24 || near(bx, bz).d < 24)) continue;
       if (!keepOut.some((k) => Math.hypot(k.x - ax, k.z - az) < k.r + 6) && (!best || rise > best.rise)) best = { ax, az, bx, bz, rise };
     }
     if (!best) return;
     const { ax, az, bx, bz } = best, N = 46, line = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, x = ax + (bx - ax) * t, z = az + (bz - az) * t; return new THREE.Vector3(x, ground(x, z) + 13, z); });
     for (let k = 0; k < 14; k++) for (let i = 1; i < N; i++) line[i].y = Math.max(line[i].y, (line[i - 1].y + line[i + 1].y) / 2);
     const h = Math.atan2(bx - ax, bz - az), k = new Kit();
-    for (let i = 0; i <= N; i += 9) { const p = line[i], g = ground(p.x, p.z); k.cyl(0.3, 0.6, p.y - g + 2, '#6b7590', p.x, (p.y + g) / 2 - 1, p.z).box(6, 0.4, 0.5, '#6b7590', p.x, p.y, p.z, 0, h); }
+    for (let i = 0; i <= N; i += 9) { const p = line[i], g = ground(p.x, p.z); if (net && near(p.x, p.z).d < 8) continue; k.cyl(0.3, 0.6, p.y - g + 2, '#6b7590', p.x, (p.y + g) / 2 - 1, p.z).box(6, 0.4, 0.5, '#6b7590', p.x, p.y, p.z, 0, h); }
     for (const e of [-2.5, 2.5]) for (let i = 0; i < N; i++) { const a = line[i], b = line[i + 1], l = a.distanceTo(b); k.box(0.12, 0.12, l, '#2a3350', (a.x + b.x) / 2 + Math.cos(h) * e, (a.y + b.y) / 2, (a.z + b.z) / 2 - Math.sin(h) * e, -Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)), h); }
     group.add(k.mesh());
     for (const p of [line[0], line[N]]) { const st = house('#5d7fa8', 8, 4.5, 8); st.position.set(p.x, ground(p.x, p.z) - 0.2, p.z); st.rotation.y = h + Math.PI; group.add(st); keepOut.push({ x: p.x, z: p.z, r: 9 }); }
@@ -374,7 +397,7 @@ export function buildWorld(ch, path, seed) {
   }
 
   group.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m.geometry) m.geometry.computeBoundingSphere(); });
-  return { group, gaps, stops, hills, anim, ground,
+  return { group, gaps, stops, hills, anim, ground, arrows,
     dispose() { group.removeFromParent(); group.traverse((m) => { if (m.isInstancedMesh) m.dispose(); m.geometry?.dispose(); }); } };
 }
 

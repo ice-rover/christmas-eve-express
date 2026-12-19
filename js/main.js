@@ -1,14 +1,15 @@
 // The game: title -> build (fill the gaps) -> drive -> done.
 import * as THREE from 'three';
 import { CHAPTERS, buildPath } from './chapters.js';
-import { PLACES } from './places.js';
+import { PLACES, FREE } from './places.js';
+import { buildNetwork, Route } from './network.js';
 import { buildWorld, buildSky, buildSnow } from './world.js';
 import { Train } from './models.js';
 import { Puffs, rng } from './kit.js';
 import * as audio from './audio.js';
 
 const $ = (id) => document.getElementById(id);
-const MAX = 11.5, CURVE_MAX = 7, START = 33; // above CURVE_MAX in a turn the train rocks and slows itself
+const FREE_MAX = 14, MAX = 11.5, CURVE_MAX = 7, START = 33; // above CURVE_MAX in a turn the train rocks and slows itself
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ---- scene ----
@@ -35,24 +36,26 @@ let snapCam = true;
 
 function setMode(m) { if (m !== 'drive') letGo(); G.mode = m; document.body.dataset.mode = m; G.idle = 0; hideHand(); }
 
-function load(n) {
+function load(n) { G.n = n; G.free = null; enter(CHAPTERS[n], buildPath(CHAPTERS[n].track, CHAPTERS[n].place), n + 1); }
+function enter(ch, path, seed) {
   G.world?.dispose();
-  G.n = n; G.path = buildPath(CHAPTERS[n].track, CHAPTERS[n].place);
-  G.world = buildWorld(CHAPTERS[n], G.path, n + 1); scene.add(G.world.group);
+  G.ch = ch; G.path = path; document.body.toggleAttribute('data-free', !!G.free);
+  G.world = buildWorld(ch, path, seed); scene.add(G.world.group);
   G.s = START; G.v = 0; G.act = null; G.climb = 0; train.wobble = 0; G.crossed.clear(); setLever(0); steam.clear(); sparks.clear();
-  const far = !!CHAPTERS[n].place; scene.fog.near = far ? 110 : 60; scene.fog.far = far ? 850 : 330; // clear air, to see the mountains
+  const far = !!ch.place; scene.fog.near = far ? 110 : 60; scene.fog.far = far ? 850 : 330; // clear air, to see the mountains
   let kids = 0, toys = 0;
-  for (const c of CHAPTERS.slice(0, n)) { if (c.aurora) kids = toys = 0; // everyone got off at the workshop
+  if (!G.free) for (const c of CHAPTERS.slice(0, G.n)) { if (c.aurora) kids = toys = 0; // everyone got off at the workshop
     if (c.load === 'kids') kids += 4; if (c.load === 'toys') toys += 3; }
   train.setLoad(kids, toys);
   for (const st of G.world.stops) st.place?.(0);
-  sky.aurora.visible = !!CHAPTERS[n].aurora;
+  sky.aurora.visible = !!ch.aurora;
   train.place(G.path, G.s, 0, 0);
   snapCam = true;
 }
 
 // ---- title ----
 function showTitle() {
+  $('lands').classList.remove('on');
   const n = Math.min(doneCount, CHAPTERS.length - 1);
   load(n);
   $('chapters').replaceChildren(...CHAPTERS.map((c, i) => {
@@ -194,7 +197,7 @@ function setLever(v) {
   G.lever = Math.min(1, Math.max(0, v));
   const room = $('lever').clientHeight - 74;
   $('knob').style.bottom = `${G.lever * room}px`; $('fill').style.height = `${G.lever * room + 30}px`;
-  $('mark').style.bottom = `${CURVE_MAX / MAX * room + 34}px`; $('lever').classList.toggle('fast', G.lever * MAX > CURVE_MAX);
+  $('mark').style.bottom = `${CURVE_MAX / MAX * room + 34}px`; $('lever').classList.toggle('fast', !G.free && G.lever * MAX > CURVE_MAX);
   $('lever').setAttribute('aria-valuenow', Math.round(G.lever * 100));
 }
 let leverId = null;
@@ -234,13 +237,15 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ' && !e.repeat) { e.preventDefault(); setPull(1); }
   if (!G.act && e.key === 'ArrowUp') setLever(G.lever + 0.1);
   if (!G.act && e.key === 'ArrowDown') setLever(G.lever - 0.1);
+  if (e.key === 'ArrowLeft') choose(0);
+  if (e.key === 'ArrowRight') choose(1);
 });
 
 function startDrive() { setMode('drive'); leverId = null; setLever(0); }
 
 // Who hops on (or, at the workshop, off), one after another.
 function arrive(st) {
-  st.done = true; G.v = 0; leverId = null; setLever(0); audio.play('steam-burst', 0.5);
+  st.done = true; G.v = 0; $('lever').classList.remove('up', 'down'); leverId = null; setLever(0); audio.play('steam-burst', 0.5);
   for (const x of [-1.3, 1.3]) for (let i = 0; i < 5; i++) steam.emit(train.engine.localToWorld(V(x, 0.8, 2 - i * 0.5)), V((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2), 0.7, 1.4);
   const hops = [];
   if (st.workshop) {
@@ -249,7 +254,7 @@ function arrive(st) {
       hops.push({ m: q.item, seat: q, off: true, to: V(spot.x, spot.y + 0.98, spot.z).addScaledVector(right, 3.8 + (i % 2) * 1.4) });
     });
   } else for (const m of st.waiting) {
-    const seat = train.slots[CHAPTERS[G.n].load].find((q) => !q.item); if (!seat) break;
+    const seat = train.slots[G.ch.load].find((q) => !q.item); if (!seat) break;
     seat.item = m; m.userData.busy = true; hops.push({ m, seat });
   }
   st.rim.visible = false;
@@ -279,7 +284,52 @@ function finish() {
   audio.play('whistle-c', 0.6);
 }
 
+// ---- free drive ----
+async function startFree(id) {
+  const data = FREE[id], ch = CHAPTERS.find((c) => c.id === id);
+  if (!data.heights) {
+    $('lands').classList.add('wait');
+    await fetch(`places/free-${id}.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { data.heights = new Int16Array(b); }).catch((e) => console.warn('landscape', id, e));
+    $('lands').classList.remove('wait');
+  }
+  if (G.mode !== 'title') return; // went somewhere else while it was loading
+  $('lands').classList.remove('on');
+  const net = buildNetwork(data), e = net.edges[3];
+  G.free = new Route(net, e.id, Math.max(40, e.length - 110)); // coming up to a switch
+  enter({ ...ch, place: data, load: 'kids', trees: 700 }, net, 40 + CHAPTERS.indexOf(ch));
+  G.path = G.free; G.s = G.free.start; train.place(G.path, G.s, 0, 0);
+  startDrive(); showFork();
+}
+function showFork() {
+  const f = G.free, side = f.set[f.next];
+  $('left').classList.toggle('on', side === 0); $('right').classList.toggle('on', side === 1);
+  for (const a of G.world.arrows) a.m.visible = a.node === f.next && a.side === side;
+}
+function choose(side) {
+  audio.unlock(); G.idle = 0; if (!G.free || G.mode !== 'drive') return;
+  if (G.free.set[G.free.next] !== side) audio.play('coal-shovel', 0.8, 1.1, 1.62, 0.35); // the switch clunks over
+  G.free.choose(side); G.free.follow(G.s); showFork();
+}
+$('left').addEventListener('pointerdown', (e) => { e.preventDefault(); choose(0); });
+$('right').addEventListener('pointerdown', (e) => { e.preventDefault(); choose(1); });
+
+function driveFree(dt) {
+  const route = G.free, slope = route.at(G.s).y - route.at(G.s - 6).y, steep = Math.max(-0.35, Math.min(0.35, slope * 0.3));
+  G.climb += (Math.max(0, Math.min(1, slope / 1.5)) - G.climb) * Math.min(1, dt * 3);
+  G.v += Math.min(Math.max(G.lever * FREE_MAX * (1 - steep) - G.v, -7 * dt), 3.2 * dt);
+  if (G.lever === 0 && G.v < 0.05) G.v = 0;
+  $('lever').classList.remove('down'); $('lever').classList.toggle('up', G.lever === 0 && G.v === 0 && G.idle > 1.5);
+  const moved = G.v * dt, was = route.next; G.s += moved; route.follow(G.s);
+  if (route.next !== was) showFork();
+  if (G.v === 0) { // stopping at a station is up to the driver; then the children hop on
+    const here = route.global(G.s), st = G.world.stops.find((q) => !q.done && Math.abs(q.s - here) < q.zone + 4);
+    if (st && G.lever === 0 && train.slots.kids.some((q) => !q.item)) arrive(st);
+  }
+  return moved;
+}
+
 function drive(dt) {
+  if (G.free) return driveFree(dt);
   const { path, world } = G;
   let target = G.lever * MAX;
   const piece = path.pieces.find((p) => G.s - 3 < p.s1) || path.pieces.at(-1);
@@ -398,6 +448,9 @@ addEventListener('resize', resize);
 $('play').onclick = () => { audio.unlock(); startChapter(Math.min(doneCount, CHAPTERS.length - 1)); };
 $('home').onclick = () => { audio.unlock(); showTitle(); };
 $('next').onclick = () => { audio.unlock(); if (G.n + 1 < CHAPTERS.length) startChapter(G.n + 1); else showTitle(); };
+$('freeplay').onclick = () => { audio.unlock(); $('lands').classList.add('on'); };
+$('lands').onclick = (e) => { if (e.target === $('lands')) $('lands').classList.remove('on'); };
+$('lands').append(...Object.keys(FREE).map((id) => { const b = document.createElement('button'); b.textContent = CHAPTERS.find((c) => c.id === id).icon; b.dataset.id = id; b.setAttribute('aria-label', `Free drive: ${id}`); b.onclick = () => { audio.unlock(); startFree(id); }; return b; }));
 const muteIcon = () => { $('mute').textContent = audio.isMuted() ? '🔇' : '🔊'; };
 $('mute').onclick = () => { audio.unlock(); audio.toggleMute(); muteIcon(); };
 $('info').onclick = () => $('credits').showModal();
@@ -413,5 +466,5 @@ function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now
 requestAnimationFrame(frame);
 
 // for the tests: step time without waiting for frames
-window.game = { G, train, audio, CURVE_MAX, MAX, CHAPTERS, startChapter, toScreen, setLever, info: renderer.info,
+window.game = { G, train, startFree, choose, audio, CURVE_MAX, MAX, CHAPTERS, startChapter, toScreen, setLever, info: renderer.info,
   step(seconds) { for (let t = 0; t < seconds; t += 1 / 30) update(1 / 30); }, draw() { renderer.render(scene, camera); } };

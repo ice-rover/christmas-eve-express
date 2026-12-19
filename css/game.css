@@ -13,7 +13,20 @@ button { font: inherit; border: 0; cursor: pointer; touch-action: none; }
 [data-mode=title] #title { display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: flex-start;
   padding: calc(66px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom)); }
 h1 { font-size: clamp(30px, 8.5vw, 64px); line-height: 1.05; margin: 0; text-align: center; color: #ffd75e; text-shadow: 0 3px 0 #8a3a12, 0 6px 18px #000a; }
-#play { margin-top: auto; margin-bottom: 22px; width: 128px; height: 128px; border-radius: 50%; background: #e0433f; color: #fff; font-size: 60px; padding-left: 14px; border: 6px solid #ffd75e; box-shadow: 0 8px 24px #0008; animation: pulse 1.4s ease-in-out infinite; }
+#go { margin-top: auto; margin-bottom: 22px; position: relative; }
+#play { display: block; width: 128px; height: 128px; border-radius: 50%; background: #e0433f; color: #fff; font-size: 60px; padding-left: 14px; border: 6px solid #ffd75e; box-shadow: 0 8px 24px #0008; animation: pulse 1.4s ease-in-out infinite; }
+#freeplay { position: absolute; left: calc(100% + 14px); bottom: 4px; width: 88px; height: 88px; border-radius: 50%; background: #2f9a58; border: 5px solid #ffd75e; padding: 10px; box-shadow: 0 6px 18px #0008; }
+#freeplay svg, #fork svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+#lands { display: none; position: fixed; inset: 0; z-index: 6; background: #0b1633d9; place-content: center; justify-items: center; gap: 22px; grid-auto-flow: row; pointer-events: auto; }
+#lands.on { display: grid; }
+#lands button { width: 150px; height: 150px; border-radius: 40px; font-size: 92px; background: #2f9a58; border: 6px solid #ffd75e; padding: 0; box-shadow: 0 8px 24px #0008; }
+#lands.wait button { opacity: 0.5; pointer-events: none; animation: pulse 0.8s ease-in-out infinite; }
+/* free drive: which way at the next switch */
+#fork { display: none; position: absolute; left: 0; right: 0; top: calc(76px + env(safe-area-inset-top)); justify-content: center; gap: 22px; z-index: 2; }
+[data-mode=drive][data-free] #fork { display: flex; }
+#fork button { width: 108px; height: 108px; border-radius: 30px; padding: 12px; color: #ffffffb0; background: #12224bcc; border: 5px solid #ffffff66; }
+#fork button.on { color: #0b3a1c; background: #4dff7c; border-color: #fff; box-shadow: 0 0 22px #4dff7c; }
+[data-free] #mark { display: none; }
 #chapters { display: grid; grid-template-columns: repeat(3, 74px); gap: 10px 18px; }
 #chapters button { position: relative; height: 74px; border-radius: 22px; font-size: 38px; padding: 0; background: #1d3266ee; border: 4px solid #ffffff55; }
 #chapters button.now { border-color: #ffd75e; }
@@ -64,6 +77,7 @@ dialog a { color: #9fd0ff; } dialog button { font-size: 20px; padding: 10px 28px
 @keyframes down { from { bottom: 66%; } to { bottom: 4%; } }
 @media (orientation: landscape) and (max-height: 520px) {
   #chapters { grid-template-columns: repeat(9, min(64px, calc((100vw - 190px) / 9))); gap: 8px; } #chapters button { height: 60px; font-size: 30px; border-width: 3px; }
-  #play { width: 92px; height: 92px; font-size: 42px; margin-bottom: 12px; } [data-mode=title] #title { padding-top: 14px; } .piece { width: 84px; }
+  #play { width: 92px; height: 92px; font-size: 42px; } #go { margin-bottom: 12px; } #freeplay { width: 76px; height: 76px; } #lands { grid-auto-flow: column; }
+  #fork { top: calc(10px + env(safe-area-inset-top)); } #fork button { width: 88px; height: 88px; border-radius: 24px; } [data-mode=title] #title { padding-top: 14px; } .piece { width: 84px; }
   #lever { height: min(250px, 68vh); } [data-mode=done] #next { bottom: 16px; width: 104px; height: 104px; margin-left: -52px; font-size: 52px; }
 }
